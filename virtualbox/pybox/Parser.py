@@ -414,3 +414,11 @@ def parse_other(parser: ArgumentParser):
                         Turn on host i/o caching
                         """,
                         action='store_true')
+    parser.add_argument("--headless", help=
+                        """
+                        Instructs VirtualBox to start virtual machines
+                        without a graphical user interface (GUI).
+                        Especially useful in non-GUI systems
+                        """,
+                        action='store_true')
+    return parser

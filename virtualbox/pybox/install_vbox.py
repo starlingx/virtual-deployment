@@ -898,7 +898,7 @@ def stage_install_controller0():
     ctrlr0 = V_BOX_OPTIONS.labname + "-controller-0"
     assert ctrlr0 in node_list, "controller-0 not in vm list. Stopping installation."
 
-    vboxmanage.vboxmanage_startvm(ctrlr0)
+    vboxmanage.vboxmanage_startvm(ctrlr0, V_BOX_OPTIONS.headless)
 
     sock = serial.connect(ctrlr0, 10000, getpass.getuser())
     cont0_stream = streamexpect.wrap(sock, echo=True, close_stream=False)
@@ -1261,7 +1261,7 @@ def stage_install_nodes(ssh_client):
     LOG.info("#### Powered off VMs: %s", powered_off)
     for virtual_machine in powered_off:
         LOG.info("#### Powering on VM: %s", virtual_machine)
-        vboxmanage.vboxmanage_startvm(virtual_machine, force=True)
+        vboxmanage.vboxmanage_startvm(virtual_machine, V_BOX_OPTIONS.headless, force=True)
         LOG.info("Give VM 20s to boot.")
         time.sleep(20)
 

@@ -792,7 +792,7 @@ def vboxmanage_createmedium(hostname=None, disk_list=None, vbox_home_dir="/home"
     time.sleep(5)
 
 
-def vboxmanage_startvm(hostname=None, force=False):
+def vboxmanage_startvm(hostname=None, headless=False, force=False):
     """
     This allows you to power on a VM.
     """
@@ -805,12 +805,16 @@ def vboxmanage_startvm(hostname=None, force=False):
     else:
         running_vms = []
 
+    interface_type = "gui"
+    if headless:
+        interface_type = "headless"
+
     if hostname.encode("utf-8") in running_vms:
         LOG.info("Host %s is already started", hostname)
     else:
         LOG.info("Powering on VM %s", hostname)
         result = subprocess.check_output(
-            ["vboxmanage", "startvm", hostname], stderr=subprocess.STDOUT
+            ["vboxmanage", "startvm", hostname, "--type", interface_type], stderr=subprocess.STDOUT
         )
         LOG.info(result)
 
