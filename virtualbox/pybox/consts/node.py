@@ -3,8 +3,15 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 
+"""
+This module contains dictionaries for different types of nodes in a virtual environment,
+such as CONTROLLER_CEPH, CONTROLLER_LVM, CONTROLLER_AIO, COMPUTE, and STORAGE.
+"""
 
-class Nodes:
+class Nodes: #pylint: disable=too-few-public-methods
+    """The `Nodes` class contains dictionaries for different types of nodes in a
+    virtual environment."""
+
     CONTROLLER_CEPH = {
         'node_type': 'controller-STORAGE',
         'memory': 12288,

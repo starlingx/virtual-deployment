@@ -1,3 +1,4 @@
+# pylint: disable=invalid-name
 #!/usr/bin/python3
 #
 # SPDX-License-Identifier: Apache-2.0
@@ -11,7 +12,7 @@ Parser to handle command line arguments
 import argparse
 import getpass
 
-
+# pylint: disable=too-many-statements
 def handle_args():
     """
     Handle arguments supplied to the command line
@@ -19,11 +20,10 @@ def handle_args():
 
     parser = argparse.ArgumentParser(formatter_class=argparse.RawTextHelpFormatter)
 
-    """
-    **************************************
-    * Setup type & install configuration *
-    **************************************
-    """
+    #**************************************
+    #* Setup type & install configuration *
+    #**************************************
+
     parser.add_argument("--setup-type", help=
                         """
                         Type of setup:
@@ -84,11 +84,10 @@ def handle_args():
                         type=str,
                         default=None)
 
-    """
-    ******************************************
-    * Config folders and files configuration *
-    ******************************************
-    """
+    #******************************************
+    #* Config folders and files configuration *
+    #******************************************
+
     parser.add_argument("--iso-location", help=
                         """
                         Location of ISO including the filename:
@@ -143,11 +142,11 @@ def handle_args():
                         Path to the config file to use
                         """,
                         action='append')
-    """
-    **************************************
-    * Disk number and size configuration *
-    **************************************
-    """
+
+    #**************************************
+    #* Disk number and size configuration *
+    #**************************************
+
     parser.add_argument("--controller-disks", help=
                         """
                         Select the number of disks for a controller VM. default is 3
@@ -178,11 +177,11 @@ def handle_args():
                         Configure size in MiB of worker disks as a comma separated list.
                         """,
                         type=str)
-    """
-    **************
-    * Networking *
-    **************
-    """
+
+    #**************
+    #* Networking *
+    #**************
+
     parser.add_argument("--vboxnet-name", help=
                         """
                         Which host only network to use for setup.
@@ -277,11 +276,11 @@ def handle_args():
                         SX setups.
                         """,
                         type=str)
-    """
-    ******************
-    * Custom scripts *
-    ******************
-    """
+
+    #******************
+    #* Custom scripts *
+    #******************
+
     parser.add_argument("--script1", help=
                         """
                         Name of an executable script file plus options.
@@ -326,11 +325,11 @@ def handle_args():
                         """,
                         default=None,
                         type=str)
-    """
-    **************************************
-    * Other *
-    **************************************
-    """
+
+    #**************************************
+    #* Other *
+    #**************************************
+
     parser.add_argument("--list-stages", help=
                         """
                         List stages that can be used by autoinstaller.

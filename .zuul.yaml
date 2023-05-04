@@ -5,6 +5,8 @@
     check:
       jobs:
         - openstack-tox-linters
+        - openstack-tox-pylint
     gate:
       jobs:
         - openstack-tox-linters
+        - openstack-tox-pylint

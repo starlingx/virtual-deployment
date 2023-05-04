@@ -136,7 +136,7 @@ will be configured and used.
 
     ```shell
     git clone https://opendev.org/starlingx/tools.git
-    cd tools/deployment/virtualbox/pybox
+    cd virtual-deployment/virtualbox/pybox
     python3 -m venv venv
     source ./venv/bin/activate
     pip install --upgrade pip
@@ -150,7 +150,7 @@ will be configured and used.
       -O $HOME/Downloads/stx-8.iso
     ```
 
-5. Now you're ready to run the script. From the `/deployment/virtualbox/pybox`
+5. Now you're ready to run the script. From the `/virtualbox/pybox`
 folder, do:
 
     ```shell
@@ -168,8 +168,15 @@ folder, do:
       --snapshot
     ```
 
-The script takes a while to do all the things (from creating a VM and 
+The script takes a while to do all the things (from creating a VM and
 installing an OS in it to configuring StarlingX). Several restarts might
-occur, and you might see a VirtualBox with a prompt. You don't need to type 
-anything. While the installation script is running it will take care of 
+occur, and you might see a VirtualBox with a prompt. You don't need to type
+anything. While the installation script is running it will take care of
 everything for you.
+
+## Pybox folder structure
+.
+├── configs/aio-sx: Contains scripts and configs to set up a controller/worker
+├── consts: This folder contains modules for managing virtual lab environments, including classes for Lab, Subnets, NICs, OAM, Serial, nodes, and HostTimeout.
+├── helper: This folder contains modules for interacting with a StarlingX controller-0 server via a serial connection, configuring system settings, and managing virtual machines using VirtualBox.
+└── utils: This folder contains modules for initializing logging, tracking and reporting KPIs, connecting and communicating with remote hosts via local domain socket, and sending files and directories to remote servers using rsync and paramiko libraries.

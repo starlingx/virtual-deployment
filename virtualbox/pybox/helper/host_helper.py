@@ -3,6 +3,12 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 
+"""
+This module provides functions to interact with a StarlingX controller-0 server via a
+serial connection. The functions can be used to perform operations such as unlocking,
+locking, rebooting, and installing a host. The module uses streamexpect library to
+facilitate stream parsing.
+"""
 
 import time
 import streamexpect
@@ -21,15 +27,17 @@ def unlock_host(stream, hostname):
         - Check that host is locked
         - Unlock host
     """
+
     LOG.info("#### Unlock %s", hostname)
-    serial.send_bytes(stream, "system host-list | grep {}".format(hostname), expect_prompt=False)
+    serial.send_bytes(stream, f"system host-list | grep {hostname}", expect_prompt=False)
     try:
         serial.expect_bytes(stream, "locked")
     except streamexpect.ExpectTimeout:
         LOG.info("Host %s not locked", hostname)
         return 1
-    serial.send_bytes(stream, "system host-unlock {}".format(hostname), expect_prompt=False)
+    serial.send_bytes(stream, f"system host-unlock {hostname}", expect_prompt=False)
     LOG.info("Unlocking %s", hostname)
+    return None
 
 
 def lock_host(stream, hostname):
@@ -42,15 +50,17 @@ def lock_host(stream, hostname):
         - Check that host is unlocked
         - Lock host
     """
+
     LOG.info("Lock %s", hostname)
-    serial.send_bytes(stream, "system host-list |grep {}".format(hostname), expect_prompt=False)
+    serial.send_bytes(stream, f"system host-list |grep {hostname}", expect_prompt=False)
     try:
         serial.expect_bytes(stream, "unlocked")
     except streamexpect.ExpectTimeout:
         LOG.info("Host %s not unlocked", hostname)
         return 1
-    serial.send_bytes(stream, "system host-lock {}".format(hostname), expect_prompt="keystone")
+    serial.send_bytes(stream, f"system host-lock {hostname}", expect_prompt="keystone")
     LOG.info("Locking %s", hostname)
+    return None
 
 
 def reboot_host(stream, hostname):
@@ -60,8 +70,9 @@ def reboot_host(stream, hostname):
         stream():
         hostname(str): Host to reboot
     """
+
     LOG.info("Rebooting %s", hostname)
-    serial.send_bytes(stream, "system host-reboot {}".format(hostname), expect_prompt=False)
+    serial.send_bytes(stream, f"system host-reboot {hostname}", expect_prompt=False)
     serial.expect_bytes(stream, "rebooting", HostTimeout.REBOOT)
 
 
@@ -77,18 +88,17 @@ def install_host(stream, hostname, host_type, host_id):
 
     time.sleep(10)
     LOG.info("Installing %s with id %s", hostname, host_id)
-    if host_type is 'controller':
+    if host_type == 'controller':
         serial.send_bytes(stream,
-                          "system host-update {} personality=controller".format(host_id),
+                          f"system host-update {host_id} personality=controller",
                           expect_prompt=False)
-    elif host_type is 'storage':
+    elif host_type == 'storage':
         serial.send_bytes(stream,
-                          "system host-update {} personality=storage".format(host_id),
+                          f"system host-update {host_id} personality=storage",
                           expect_prompt=False)
     else:
         serial.send_bytes(stream,
-                          "system host-update {} personality=compute hostname={}".format(host_id,
-                                                                                         hostname),
+                          f"system host-update {host_id} personality=compute hostname={hostname}",
                           expect_prompt=False)
     time.sleep(30)
 
@@ -99,6 +109,7 @@ def disable_logout(stream):
     Args:
         stream(stream): stream to cont0
     """
+
     LOG.info('Disabling automatic logout')
     serial.send_bytes(stream, "export TMOUT=0")
 
@@ -108,8 +119,8 @@ def change_password(stream, username="sysadmin", password="Li69nux*"):
     changes the default password on initial login.
     Args:
         stream(stream): stream to cont0
-
     """
+
     LOG.info('Changing password to Li69nux*')
     serial.send_bytes(stream, username, expect_prompt=False)
     serial.expect_bytes(stream, "Password:")
@@ -131,8 +142,8 @@ def login(stream, timeout=600, username="sysadmin", password="Li69nux*"):
     """
 
     serial.send_bytes(stream, "\n", expect_prompt=False)
-    rc = serial.expect_bytes(stream, "ogin:", fail_ok=True, timeout=timeout)
-    if rc != 0:
+    login_result = serial.expect_bytes(stream, "ogin:", fail_ok=True, timeout=timeout)
+    if login_result != 0:
         serial.send_bytes(stream, "\n", expect_prompt=False)
         if serial.expect_bytes(stream, "~$", timeout=10, fail_ok=True) == -1:
             serial.send_bytes(stream, '\n', expect_prompt=False)
@@ -150,11 +161,18 @@ def logout(stream):
     Args:
         stream(stream): stream to cont0
     """
+
     serial.send_bytes(stream, "exit", expect_prompt=False)
     time.sleep(5)
 
 
 def check_password(stream, password="Li69nux*"):
+    """
+    Checks the password.
+    Args:
+        stream(stream): Stream to cont0
+        password(str): password to check.
+    """
     ret = serial.expect_bytes(stream, 'assword', fail_ok=True, timeout=5)
     if ret == 0:
         serial.send_bytes(stream, password, expect_prompt=False)
