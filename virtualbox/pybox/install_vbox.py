@@ -29,7 +29,6 @@ from helper import vboxmanage
 from helper import install_lab
 from helper import host_helper
 
-from consts import env
 from consts.node import Nodes
 from consts.networking import NICs, OAM, Serial
 from consts.timeout import HostTimeout
@@ -79,7 +78,7 @@ def menu_selector(stream, setup_type,
     time.sleep(4)
 
 
-def setup_networking(stream, ctrlr0_ip, gateway_ip, password='Li69nux*'):
+def setup_networking(stream, ctrlr0_ip, gateway_ip, password):
     """
     Setup initial networking so we can transfer files.
     """
@@ -128,7 +127,7 @@ def setup_networking(stream, ctrlr0_ip, gateway_ip, password='Li69nux*'):
         LOG.info("Ping succeeded!")
 
 
-def fix_networking(stream, release, password='Li69nux*'):
+def fix_networking(stream, release, password):
     """
     Vbox/linux bug: Sometimes after resuming a VM networking fails to comes up.
     Setting VM interface down then up again fixes it.
@@ -171,8 +170,8 @@ def install_controller_0(cont0_stream, menu_select_dict, network_dict):
         network_dict (dict): A dictionary containing the following keys:
             - ctrlr0_ip (str): The IP address for controller-0.
             - gateway_ip (str): The IP address for the gateway.
-            - username (str, optional): The username for the SSH connection. Defaults to "wrsroot".
-            - password (str, optional): The password for the SSH connection. Defaults to "Li69nux*".
+            - username (str, optional): The username for the SSH connection.
+            - password (str, optional): The password for the SSH connection.
 
     Raises:
         Exception: If there is a failure in the installation process.
@@ -181,8 +180,8 @@ def install_controller_0(cont0_stream, menu_select_dict, network_dict):
         The function waits for certain durations between each step.
     """
 
-    username = network_dict.get("username", "wrsroot")
-    password = network_dict.get("password", "Li69nux*")
+    username = network_dict.get("username")
+    password = network_dict.get("password")
 
     LOG.info("Starting installation of controller-0")
     start_time = time.time()
@@ -966,8 +965,7 @@ def stage_config_controller(stream):  # pylint: disable=too-many-locals
 
     # Run config_controller
     LOG.info("#### Running config_controller")
-    install_lab.config_controller(stream, config_file=destination,
-                                  password=V_BOX_OPTIONS.password)
+    install_lab.config_controller(stream, V_BOX_OPTIONS.password)
 
     # Wait for services to stabilize
     time.sleep(120)
@@ -1745,22 +1743,12 @@ def load_config():
     global V_BOX_OPTIONS  # pylint: disable=global-statement
     V_BOX_OPTIONS = handle_args().parse_args()
 
-    lab_config = [getattr(env.Lab, attr)
-                  for attr in dir(env.Lab) if not attr.startswith('__')]
     oam_config = [getattr(OAM, attr)
                   for attr in dir(OAM) if not attr.startswith('__')]
-
-    if V_BOX_OPTIONS.controller0_ip is None:
-        V_BOX_OPTIONS.controller0_ip = lab_config[0]['controller-0_ip']
 
     if V_BOX_OPTIONS.vboxnet_ip is None:
         V_BOX_OPTIONS.vboxnet_ip = oam_config[0]['ip']
 
-    if V_BOX_OPTIONS.username is None:
-        V_BOX_OPTIONS.username = lab_config[0]['username']
-
-    if V_BOX_OPTIONS.password is None:
-        V_BOX_OPTIONS.password = lab_config[0]['password']
     if V_BOX_OPTIONS.hostiocache:
         V_BOX_OPTIONS.hostiocache = 'on'
     else:

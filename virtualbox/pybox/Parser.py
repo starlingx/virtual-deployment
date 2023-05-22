@@ -7,23 +7,54 @@
 """
 Parser to handle command line arguments
 """
-
-
 import argparse
+import re
+from argparse import ArgumentParser, RawTextHelpFormatter
 import getpass
 
-# pylint: disable=too-many-statements
+
+def validate_password(pwd: str):
+    """
+    Validation function that raises an argparse.ArgumentTypeError if
+    requirements are not met.
+
+    Args:
+        pwd: the password to validate against requirements
+
+    Returns: the password, if requirements are met
+    """
+    errors = [
+        None if len(pwd) >= 7 else "at least 7 characters long",
+        None if re.search(r'[!@#$%^&*(),.?":{}|<>]', pwd) else "at least one special character",
+        None if any(c.isupper() for c in pwd) else "at least one capital letter",
+        None if any(c.isdigit() for c in pwd) else "at least one digit"
+    ]
+    errors = list(filter(None, errors))  # Remove occurrences of None from errors list
+    if errors:
+        raise argparse.ArgumentTypeError(f'unmet requirements: {"; ".join(errors)}')
+    return pwd
+
+
 def handle_args():
     """
-    Handle arguments supplied to the command line
+    Handle arguments supplied via command line
     """
+    parser = ArgumentParser(formatter_class=RawTextHelpFormatter)
 
-    parser = argparse.ArgumentParser(formatter_class=argparse.RawTextHelpFormatter)
+    parse_setup_config(parser)
+    parse_config_location(parser)
+    parse_disk_info(parser)
+    parse_networking(parser)
+    parse_custom_scripts(parser)
+    parse_other(parser)
 
-    #**************************************
-    #* Setup type & install configuration *
-    #**************************************
+    return parser
 
+
+def parse_setup_config(parser: ArgumentParser):
+    """
+    Mutate parser with CLI arguments related to the setup type
+    """
     parser.add_argument("--setup-type", help=
                         """
                         Type of setup:
@@ -83,11 +114,36 @@ def handle_args():
                         """,
                         type=str,
                         default=None)
+    parser.add_argument("--lowlatency", help=
+                        """
+                        Whether to install an AIO system as low latency.
+                        """,
+                        action='store_true')
+    parser.add_argument("--install-mode", help=
+                        """
+                        Lab will be installed using the mode specified. Serial mode by default
+                        """,
+                        type=str, choices=['serial', 'graphical'],
+                        default='serial')
+    parser.add_argument("--username", help=
+                        """
+                        Username. default is 'sysadmin'
+                        """,
+                        type=str,
+                        default="sysadmin")
+    parser.add_argument("--password", help=
+                        """
+                        Password.
+                        """,
+                        type=validate_password,
+                        required=True)
 
-    #******************************************
-    #* Config folders and files configuration *
-    #******************************************
 
+def parse_config_location(parser: ArgumentParser):
+    """
+    Mutate parser with CLI arguments related with the location of files and
+    configuration
+    """
     parser.add_argument("--iso-location", help=
                         """
                         Location of ISO including the filename:
@@ -143,10 +199,12 @@ def handle_args():
                         """,
                         action='append')
 
-    #**************************************
-    #* Disk number and size configuration *
-    #**************************************
 
+def parse_disk_info(parser: ArgumentParser):
+    """
+    Mutate parser with CLI arguments related with VirtualBox disks
+    arguments
+    """
     parser.add_argument("--controller-disks", help=
                         """
                         Select the number of disks for a controller VM. default is 3
@@ -178,9 +236,11 @@ def handle_args():
                         """,
                         type=str)
 
-    #**************
-    #* Networking *
-    #**************
+
+def parse_networking(parser: ArgumentParser):
+    """
+    Mutate parser with CLI arguments related with VirtualBox networking
+    """
 
     parser.add_argument("--vboxnet-name", help=
                         """
@@ -203,7 +263,8 @@ def handle_args():
                         """
                         OAM floating IP.
                         """,
-                        type=str)
+                        type=str,
+                        default="10.10.10.5")
     parser.add_argument("--controller0-ip", help=
                         """
                         OAM IP of controller-0. This is also used to
@@ -211,13 +272,15 @@ def handle_args():
                         config_controller config file of an AIO SX setup.
                         This should not be the floating IP.
                         """,
-                        type=str)
+                        type=str,
+                        default="10.10.10.3")
     parser.add_argument("--controller1-ip", help=
                         """
                         OAM IP of controller-1.
                         This should not be the floating IP.
                         """,
-                        type=str)
+                        type=str,
+                        default="10.10.10.4")
     parser.add_argument("--vboxnet-type", help=
                         """
                         Type of vbox network, either hostonly on nat
@@ -277,10 +340,11 @@ def handle_args():
                         """,
                         type=str)
 
-    #******************
-    #* Custom scripts *
-    #******************
 
+def parse_custom_scripts(parser: ArgumentParser):
+    """
+    Mutate parser with CLI arguments related to custom scripts
+    """
     parser.add_argument("--script1", help=
                         """
                         Name of an executable script file plus options.
@@ -326,10 +390,11 @@ def handle_args():
                         default=None,
                         type=str)
 
-    #**************************************
-    #* Other *
-    #**************************************
 
+def parse_other(parser: ArgumentParser):
+    """
+    Mutate parser with CLI arguments related to overall flow control
+    """
     parser.add_argument("--list-stages", help=
                         """
                         List stages that can be used by autoinstaller.
@@ -360,26 +425,6 @@ def handle_args():
                         """,
                         type=str, choices=['standard', 'extended'],
                         default='standard')
-    parser.add_argument("--lowlatency", help=
-                        """
-                        Whether to install an AIO system as low latency.
-                        """,
-                        action='store_true')
-    parser.add_argument("--install-mode", help=
-                        """
-                        Lab will be installed using the mode specified. Serial mode by default
-                        """,
-                        type=str, choices=['serial', 'graphical'], default='serial')
-    parser.add_argument("--username", help=
-                        """
-                        Username. default is 'sysadmin'
-                        """,
-                        type=str)
-    parser.add_argument("--password", help=
-                        """
-                        Password. default is 'Li69nux*'
-                        """,
-                        type=str)
     parser.add_argument("--labname", help=
                         """
                         The name of the lab to be created.
@@ -400,4 +445,3 @@ def handle_args():
                         Turn on host i/o caching
                         """,
                         action='store_true')
-    return parser

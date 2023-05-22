@@ -151,10 +151,16 @@ will be configured and used.
     ```
 
 5. Now you're ready to run the script. From the `/virtualbox/pybox`
-folder, do:
+folder, do (remember to change the password on the below command before 
+running it):
 
     ```shell
-    python3 ./install_vbox.py --setup-type AIO-SX \
+    export STX_INSTALL_PASSWORD="Chang3*m3"
+    ```
+
+    ```shell
+    python3 ./install_vbox.py \
+      --setup-type AIO-SX \
       --iso-location "$HOME/Downloads/stx-8.iso" \
       --labname StarlingX --install-mode serial \
       --config-files-dir ./configs/aio-sx/ \
@@ -165,6 +171,7 @@ folder, do:
       --nat-controller0-local-ssh-port 3122 \
       --controller0-ip 10.10.10.3 \
       --ini-oam-cidr '10.10.10.0/24' \
+      --password $STX_INSTALL_PASSWORD \
       --snapshot
     ```
 
@@ -176,7 +183,8 @@ everything for you.
 
 ## Pybox folder structure
 .
-├── configs/aio-sx: Contains scripts and configs to set up a controller/worker
-├── consts: This folder contains modules for managing virtual lab environments, including classes for Lab, Subnets, NICs, OAM, Serial, nodes, and HostTimeout.
-├── helper: This folder contains modules for interacting with a StarlingX controller-0 server via a serial connection, configuring system settings, and managing virtual machines using VirtualBox.
-└── utils: This folder contains modules for initializing logging, tracking and reporting KPIs, connecting and communicating with remote hosts via local domain socket, and sending files and directories to remote servers using rsync and paramiko libraries.
+├── configs/aio-sx: contains scripts and configs to set up a controller/worker
+├── consts: contains modules for managing virtual lab environments, including classes for Lab, Subnets, NICs, OAM, Serial, nodes, and HostTimeout.
+├── helper: contains modules for interacting with a StarlingX controller-0 server via a serial connection, configuring system settings, and managing virtual machines using VirtualBox.
+└── utils: contains modules for initializing logging, tracking and reporting KPIs, connecting and communicating with remote hosts via local domain socket, and sending files and directories to remote servers using rsync and paramiko libraries.
+

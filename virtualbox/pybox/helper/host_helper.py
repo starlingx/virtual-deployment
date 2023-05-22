@@ -114,14 +114,16 @@ def disable_logout(stream):
     serial.send_bytes(stream, "export TMOUT=0")
 
 
-def change_password(stream, username="sysadmin", password="Li69nux*"):
+def change_password(stream, username, password):
     """
-    changes the default password on initial login.
+    changes the default password (username) on initial login.
     Args:
         stream(stream): stream to cont0
+        username: the current username (which should also be the password)
+        password: the new password
     """
 
-    LOG.info('Changing password to Li69nux*')
+    LOG.info('Changing password to %s', password)
     serial.send_bytes(stream, username, expect_prompt=False)
     serial.expect_bytes(stream, "Password:")
     serial.send_bytes(stream, username, expect_prompt=False)
@@ -133,40 +135,7 @@ def change_password(stream, username="sysadmin", password="Li69nux*"):
     serial.send_bytes(stream, password)
 
 
-def login(stream, timeout=600, username="sysadmin", password="Li69nux*"):
-    """
-    Logs into controller-0.
-    Args:
-        stream(stream): stream to cont0
-        timeout(int): Time before login fails in seconds.
-    """
-
-    serial.send_bytes(stream, "\n", expect_prompt=False)
-    login_result = serial.expect_bytes(stream, "ogin:", fail_ok=True, timeout=timeout)
-    if login_result != 0:
-        serial.send_bytes(stream, "\n", expect_prompt=False)
-        if serial.expect_bytes(stream, "~$", timeout=10, fail_ok=True) == -1:
-            serial.send_bytes(stream, '\n', expect_prompt=False)
-            serial.expect_bytes(stream, "keystone", timeout=10)
-    else:
-        serial.send_bytes(stream, username, expect_prompt=False)
-        serial.expect_bytes(stream, "assword:")
-        serial.send_bytes(stream, password)
-    disable_logout(stream)
-
-
-def logout(stream):
-    """
-    Logs out of controller-0.
-    Args:
-        stream(stream): stream to cont0
-    """
-
-    serial.send_bytes(stream, "exit", expect_prompt=False)
-    time.sleep(5)
-
-
-def check_password(stream, password="Li69nux*"):
+def check_password(stream, password):
     """
     Checks the password.
     Args:

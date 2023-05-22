@@ -42,16 +42,11 @@ def set_dns(stream, dns_ip):
     )
 
 
-def config_controller(stream, config_file=None, password="Li69nux*"):
+def config_controller(stream, password):
     """
     Configure controller-0 using optional arguments
     """
 
-    args = ""
-    if config_file:
-        args += "--config-file " + config_file + " "
-
-    # serial.send_bytes(stream, f'sudo config_controller {args}', expect_prompt=False)
     serial.send_bytes(
         stream,
         "ansible-playbook /usr/share/ansible/stx-ansible/playbooks/bootstrap.yml",

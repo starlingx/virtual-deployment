@@ -21,16 +21,3 @@ if platform in ("win32", "win64"):
 else:
     homedir = os.environ["HOME"]
     LOGPATH = f"{homedir}/vbox_installer_logs"
-
-
-class Lab: #pylint: disable=too-few-public-methods
-    """The `Lab` class represents a virtual lab and contains a dictionary attribute
-    `VBOX` with information about the virtual machines in the lab."""
-
-    VBOX = {
-        "floating_ip": "10.10.10.7",
-        "controller-0_ip": "10.10.10.8",
-        "controller-1_ip": "10.10.10.9",
-        "username": "sysadmin",
-        "password": "Li69nux*",
-    }
