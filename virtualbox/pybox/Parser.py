@@ -64,7 +64,8 @@ def parse_setup_config(parser: ArgumentParser):
                             STORAGE
                         """,
                         choices=['AIO-SX', 'AIO-DX', 'STANDARD', 'STORAGE'],
-                        type=str)
+                        type=str,
+                        required=True)
     parser.add_argument("--controllers", help=
                         """
                         Number of controllers:
@@ -149,7 +150,8 @@ def parse_config_location(parser: ArgumentParser):
                         Location of ISO including the filename:
                             /folk/myousaf/bootimage.ISO
                         """,
-                        type=str)
+                        type=str,
+                        required=True)
     parser.add_argument("--config-files-dir", help=
                         """
                         Directory with config files, scripts, images (i.e.
@@ -169,20 +171,10 @@ def parse_config_location(parser: ArgumentParser):
                         Same as --config-files-dir but keep symbolic link as is.
                         """,
                         type=str)
-    parser.add_argument("--config-controller-ini", help=
-                        """
-                        Path to the local config_controller .ini. This
-                        file is transferred to the controller.  NOTE: OAM
-                        configuration in this ini is updated dynamically
-                        based on networking related args.
-                        (e.g. stx_config.ini_centos,
-                        ~/stx_config.ini_centos, /home/myousaf ...).
-                        """,
-                        type=str)
     parser.add_argument("--ansible-controller-config", help=
                         """
                         Path to a local YAML file to be copied as localhost.yml
-                        to the home directory of the controller-0. 
+                        to the home directory of the controller-0. NOTE: System password value is updated dynamically with user defined --password.
                         """,
                         type=str)
     parser.add_argument("--vbox-home-dir", help=
@@ -250,8 +242,7 @@ def parse_networking(parser: ArgumentParser):
     parser.add_argument("--vboxnet-ip", help=
                         """
                         The IP address of the host only adapter as it
-                        is configured on the host (i.e. gateway). This is also used to
-                        update GATEWAY_IP in [OAM_NETWORK] of config_controller config file.
+                        is configured on the host (i.e. gateway).
                         """,
                         type=str)
     parser.add_argument("--add-nat-interface", help=
@@ -259,28 +250,6 @@ def parse_networking(parser: ArgumentParser):
                         Add a new NAT interface to hosts.
                         """,
                         action='store_true')
-    parser.add_argument("--controller-floating-ip", help=
-                        """
-                        OAM floating IP.
-                        """,
-                        type=str,
-                        default="10.10.10.5")
-    parser.add_argument("--controller0-ip", help=
-                        """
-                        OAM IP of controller-0. This is also used to
-                        update IP_ADDRESS in [OAM_NETWORK] of
-                        config_controller config file of an AIO SX setup.
-                        This should not be the floating IP.
-                        """,
-                        type=str,
-                        default="10.10.10.3")
-    parser.add_argument("--controller1-ip", help=
-                        """
-                        OAM IP of controller-1.
-                        This should not be the floating IP.
-                        """,
-                        type=str,
-                        default="10.10.10.4")
     parser.add_argument("--vboxnet-type", help=
                         """
                         Type of vbox network, either hostonly on nat
@@ -313,30 +282,6 @@ def parse_networking(parser: ArgumentParser):
                         is mandatory if --vboxnet-type is 'nat' for non
                         AIO-SX deployments or if second controller is
                         installed.
-                        """,
-                        type=str)
-    parser.add_argument("--ini-oam-cidr", help=
-                        """
-                        The IP network and mask for the oam net, used to
-                        update CIDR value in [OAM_NETWORK] of
-                        config_controller config file.  Default is
-                        10.10.10.0/24
-                        """,
-                        type=str)
-    parser.add_argument("--ini-oam-ip-start-address", help=
-                        """
-                        The start for the oam net allocation, used to
-                        update IP_START_ADDRESS value in [OAM_NETWORK] of
-                        config_controller config file.  Not needed for AIO
-                        SX setups.
-                        """,
-                        type=str)
-    parser.add_argument("--ini-oam-ip-end-address", help=
-                        """
-                        The end for the oam net allocation, used to update
-                        IP_END_ADDRESS value in [OAM_NETWORK] of
-                        config_controller config file.  Not needed for AIO
-                        SX setups.
                         """,
                         type=str)
 
@@ -429,7 +374,8 @@ def parse_other(parser: ArgumentParser):
                         """
                         The name of the lab to be created.
                         """,
-                        type=str)
+                        type=str,
+                        required=True)
     parser.add_argument("--userid", help=
                         """
                         Unique user id to differentiate vbox machine

@@ -35,7 +35,7 @@ Example stages:
 - create-lab           # Create VMs in vbox: controller-0, controller-1...
 - install-controller-0 # Install controller-0 from --iso-location
 - config-controller    # Run config controller using the
-- config-controller-ini updated based on --ini-* options.
+- ansible-controller-config updated based on args options.
 - rsync-config         # Rsync all files from --config-files-dir and
                          --config-files-dir* to /home/sysadmin.
 - lab-setup1           # Run lab_setup with one or more --lab-setup-conf
@@ -164,13 +164,10 @@ running it):
       --iso-location "$HOME/Downloads/stx-8.iso" \
       --labname StarlingX --install-mode serial \
       --config-files-dir ./configs/aio-sx/ \
-      --config-controller-ini ./configs/aio-sx/stx_config.ini_centos \
       --ansible-controller-config ./configs/aio-sx/localhost.yml \
       --vboxnet-type nat \
       --vboxnet-name NatNetwork \
       --nat-controller0-local-ssh-port 3122 \
-      --controller0-ip 10.10.10.3 \
-      --ini-oam-cidr '10.10.10.0/24' \
       --password $STX_INSTALL_PASSWORD \
       --snapshot
     ```

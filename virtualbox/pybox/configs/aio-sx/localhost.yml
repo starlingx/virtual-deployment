@@ -10,4 +10,4 @@ external_oam_floating_address: 10.10.10.3
 
 admin_username: admin
 admin_password: Li69nux*
-ansible_become_pass: Li69nux*
+ansible_become_pass: <system-password>

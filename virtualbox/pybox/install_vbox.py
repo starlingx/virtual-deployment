@@ -10,7 +10,6 @@ StarlingX on VirtualBox.
 """
 
 import subprocess
-import configparser
 import getpass
 import time
 import re
@@ -20,6 +19,7 @@ import sys
 from sys import platform
 import paramiko
 import streamexpect
+import ruamel.yaml
 
 from utils import kpi, serial
 from utils.install_log import init_logging, get_log_dir, LOG
@@ -457,7 +457,44 @@ def create_lab(m_vboxoptions):
     )
 
 
-def get_hostnames(ignore=None, personalities=('controller', 'storage', 'worker')):
+def override_ansible_become_pass():
+    """
+    Override the ansible_become_pass value in the localhost.yml
+    with the password passed via terminal in the python call
+    """
+
+    file = V_BOX_OPTIONS.ansible_controller_config
+    new_file = "/tmp/localhost.yml"
+
+    #Load Ansible config file
+    try:
+        with open(file, encoding="utf-8") as stream:
+            yaml = ruamel.yaml.YAML()
+            yaml.preserve_quotes = True
+            yaml.explicit_start = True
+            loaded = yaml.load(stream)
+    except FileNotFoundError:
+        print(f'\n Ansible configuration file not found in {file} \n')
+        sys.exit(1)
+    except ruamel.yaml.YAMLError:
+        print("\n Error while parsing YAML file \n")
+        sys.exit(1)
+
+    # modify the password with the one passed on the python call
+    loaded['ansible_become_pass'] = V_BOX_OPTIONS.password
+
+    #Save it again
+    try:
+        with open(new_file, mode='w', encoding="utf-8") as stream:
+            yaml.dump(loaded, stream)
+    except ruamel.yaml.YAMLError as exc:
+        print(exc)
+
+    return new_file
+
+
+# pylint: disable=W0102
+def get_hostnames(ignore=None, personalities=['controller', 'storage', 'worker']):
     """
     Based on the number of nodes defined on the command line, construct
     the hostnames of each node.
@@ -899,61 +936,16 @@ def stage_config_controller(stream):  # pylint: disable=too-many-locals
 
     ip_addr, port = get_ssh_ip_and_port(
         'controller-0')  # Floating ip is not yet configured
-    # if True:
-    # Updated config file
-    LOG.info("#### Updating config_controller ini file networking" \
-             "settings and uploading it to controller.")
-    destination = "/home/" + \
-                  V_BOX_OPTIONS.username + "/stx_config.ini_centos"
-    configini = configparser.ConfigParser()
-    configini.optionxform = str
-    configini.read(V_BOX_OPTIONS.config_controller_ini)
-    old_cidr = configini['OAM_NETWORK']['CIDR']
-    new_cidr = V_BOX_OPTIONS.ini_oam_cidr
-    LOG.info("Replacing OAM_NETWORK/CIDR from %s to %s", old_cidr, new_cidr)
-    configini['OAM_NETWORK']['CIDR'] = new_cidr
-    old_gateway = configini['OAM_NETWORK']['GATEWAY']
-    new_gateway = V_BOX_OPTIONS.vboxnet_ip
-    LOG.info("Replacing OAM_NETWORK/GATEWAY from %s to %s", old_gateway, new_gateway)
-    configini['OAM_NETWORK']['GATEWAY'] = new_gateway
-    if V_BOX_OPTIONS.setup_type == AIO_SX:
-        old_ip_address = configini['OAM_NETWORK']['IP_ADDRESS']
-        new_ip_address = V_BOX_OPTIONS.controller0_ip
-        LOG.info("Replacing OAM_NETWORK/IP_ADDRESS from %s to %s",
-                 old_ip_address, new_ip_address)
-        configini['OAM_NETWORK']['IP_ADDRESS'] = new_ip_address
-    else:
-        old_start_addr = configini['OAM_NETWORK']['IP_START_ADDRESS']
-        new_start_addr = V_BOX_OPTIONS.ini_oam_ip_start_address
-        LOG.info("Replacing OAM_NETWORK/IP_START_ADDRESS from %s to %s",
-                 old_start_addr, new_start_addr)
-        configini['OAM_NETWORK']['IP_START_ADDRESS'] = new_start_addr
-        old_end_addr = configini['OAM_NETWORK']['IP_END_ADDRESS']
-        new_end_addr = V_BOX_OPTIONS.ini_oam_ip_end_address
-        LOG.info("Replacing OAM_NETWORK/IP_END_ADDRESS from %s to %s",
-                 old_end_addr, new_end_addr)
-        configini['OAM_NETWORK']['IP_END_ADDRESS'] = new_end_addr
 
-    # Take updated config file and copy it to controller
-    with tempfile.NamedTemporaryFile(mode='w') as file:
-        configini.write(file, space_around_delimiters=False)
-        file.flush()
+    #Update localhost.yml with system password
+    new_config_ansible = override_ansible_become_pass()
 
-        sftp_send(
-            file.name,
-            destination,
-            {
-                "remote_host": ip_addr,
-                "remote_port": port,
-                "username": V_BOX_OPTIONS.username,
-                "password": V_BOX_OPTIONS.password
-            }
-        )
 
+    #Send Ansible configuration file to VM
     LOG.info("Copying Ansible configuration file")
     destination_ansible = f'/home/{V_BOX_OPTIONS.username}/localhost.yml'
     sftp_send(
-        V_BOX_OPTIONS.ansible_controller_config,
+        new_config_ansible,
         destination_ansible,
         {
             "remote_host": ip_addr,
@@ -1584,7 +1576,7 @@ STAGE_CALLBACKS = {
          HELP: "Install controller-0 from --iso-location"},
     STG_CONFIG_CONTROLLER:
         {CALLBACK: stage_config_controller,
-         HELP: "Run config controller using the --config-controller-ini" \
+         HELP: "Run config controller using the --ansible-controller-config" \
                "updated based on --ini-* options."},
     STG_RSYNC_CONFIG:
         {CALLBACK: stage_rsync_config,
@@ -1758,6 +1750,32 @@ def load_config():
     else:
         V_BOX_OPTIONS.lab_setup_conf = V_BOX_OPTIONS.lab_setup_conf
 
+    try:
+        with open(V_BOX_OPTIONS.ansible_controller_config, encoding="utf-8") as stream:
+            loaded = ruamel.yaml.safe_load(stream)
+            if V_BOX_OPTIONS.setup_type != AIO_SX:
+                V_BOX_OPTIONS.controller_floating_ip = loaded.get('external_oam_floating_address')
+                V_BOX_OPTIONS.controller0_ip = loaded.get('external_oam_node_0_address')
+                V_BOX_OPTIONS.controller1_ip = loaded.get('external_oam_node_1_address')
+
+                assert V_BOX_OPTIONS.controller_floating_ip, "Missing external_oam_floating_address from ansible config file"
+                assert V_BOX_OPTIONS.controller0_ip, "Missing external_oam_node_0_address from ansible config file"
+                assert V_BOX_OPTIONS.controller1_ip, "Missing external_oam_node_1_address from ansible config file"
+            else:
+                V_BOX_OPTIONS.controller_floating_ip = None
+                # In a AIO-SX configuration the ip of controller-0 must be the same as the floating defined in ansible config file.
+                V_BOX_OPTIONS.controller0_ip = loaded.get('external_oam_floating_address')
+                V_BOX_OPTIONS.controller1_ip = None
+
+                assert V_BOX_OPTIONS.controller0_ip, "Missing external_oam_floating_address from ansible config file"
+    except FileNotFoundError:
+        print (f' \n Ansible configuration file not found in {V_BOX_OPTIONS.ansible_controller_config} \n')
+        sys.exit(1)
+    except ruamel.yaml.YAMLError:
+        print("\n Error while parsing YAML file \n")
+        sys.exit()
+
+
     if V_BOX_OPTIONS.setup_type == AIO_SX:
         V_BOX_OPTIONS.controllers = 1
         V_BOX_OPTIONS.workers = 0
@@ -1768,27 +1786,6 @@ def load_config():
         V_BOX_OPTIONS.storages = 0
     elif V_BOX_OPTIONS.setup_type == STANDARD:
         V_BOX_OPTIONS.storages = 0
-
-
-def pre_validate(m_vboxoptions):
-    """
-    Checks that required options have been set and prints an error message and exits
-    with an error code if any of them are missing.
-    """
-
-    err = False
-    if not m_vboxoptions.setup_type:
-        print("Please set --setup-type")
-        err = True
-    if not m_vboxoptions.labname:
-        print("Please set --labname")
-        err = True
-    if not m_vboxoptions.config_controller_ini:
-        print("Please set --iso-location")
-        err = True
-    if err:
-        print("\nMissing arguments. Please check --help and --list-stages for usage.")
-        sys.exit(5)
 
 
 def validate(v_box_opt, m_stages):
@@ -1824,8 +1821,8 @@ def validate(v_box_opt, m_stages):
             print("Second controller is configured, please set --controller1-ip")
             err = True
     if STG_CONFIG_CONTROLLER in m_stages:
-        if not v_box_opt.config_controller_ini:
-            print(f"Please set --config-controller-ini as needed by stage {STG_CONFIG_CONTROLLER}")
+        if not v_box_opt.ansible_controller_config:
+            print(f"Please set --ansible-controller-config as needed by stage {STG_CONFIG_CONTROLLER}")
             err = True
     if STG_RSYNC_CONFIG in m_stages:
         if not v_box_opt.config_files_dir and not v_box_opt.config_files_dir_dont_follow_links:
@@ -1907,7 +1904,6 @@ if __name__ == "__main__":
             print(wrap_stage_help(stage, STAGE_CALLBACKS[stage][HELP]))
         sys.exit(0)
 
-    pre_validate(V_BOX_OPTIONS)
 
     init_logging(V_BOX_OPTIONS.labname, V_BOX_OPTIONS.logpath)
     LOG.info("Logging to directory: %s", (get_log_dir() + "/"))

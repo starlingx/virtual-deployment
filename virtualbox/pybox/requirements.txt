@@ -4,4 +4,3 @@ pytest
 git+https://github.com/digidotcom/python-streamexpect#egg=streamexpect
 pexpect
 ruamel.yaml
-
