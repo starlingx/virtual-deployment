@@ -511,6 +511,7 @@ def _add_uart(hostname, vm_config):
     uart_config.extend([f'{vm_config["uartport"]}'])
     uart_config.extend(["--uartmode1"])
     uart_config.extend([f'{vm_config["uartmode"]}'])
+    prefix = ""
 
     if platform in ("win32", "win64"):
         uart_config.extend([f"{env.PORT}"])
@@ -696,7 +697,7 @@ def vboxmanage_deletemedium(hostname, vbox_home_dir="/home"):
                     "vboxmanage",
                     "closemedium",
                     "disk",
-                    "{vbox_home_dir}{disk}",
+                    f"{vbox_home_dir}{disk}",
                     "--delete",
                 ],
                 stderr=subprocess.STDOUT,
@@ -712,7 +713,7 @@ def vboxmanage_deletemedium(hostname, vbox_home_dir="/home"):
             )
         LOG.info("Removing backing file %s", disk)
         try:
-            os.remove("{vbox_home_dir}{disk}")
+            os.remove(f"{vbox_home_dir}{disk}")
         except: # pylint: disable=bare-except
             pass
 

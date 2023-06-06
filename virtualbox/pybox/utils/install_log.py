@@ -27,15 +27,15 @@ def init_logging(lab_name, log_path=None):
     LOGPATH constant in the env module.
     """
 
-    global LOG, LOG_DIR # pylint: disable=global-statement, global-variable-not-assigned
+    global LOG, LOG_DIR  # pylint: disable=global-statement, global-variable-not-assigned
     if not log_path:
         log_path = LOGPATH
     lab_log_path = log_path + "/" + lab_name
 
     # Setup log sub-directory for current run
     current_time = datetime.datetime.now()
-    LOG_DIR = f"{lab_log_path}/{current_time.year}_{current_time.month}_\
-    {current_time.day}_{current_time.hour}_{current_time.minute}_{current_time.second}"
+    LOG_DIR = f"{lab_log_path}/{current_time.year}_{current_time.month}_" \
+              f"{current_time.day}_{current_time.hour}_{current_time.minute}_{current_time.second}"
     if not os.path.exists(LOG_DIR):
         os.makedirs(LOG_DIR)
 
@@ -53,7 +53,7 @@ def init_logging(lab_name, log_path=None):
     # Create symbolic link to latest logs of this lab
     try:
         os.unlink(lab_log_path + "/latest")
-    except: # pylint: disable=bare-except
+    except:  # pylint: disable=bare-except
         pass
     os.symlink(LOG_DIR, lab_log_path + "/latest")
 

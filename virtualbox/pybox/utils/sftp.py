@@ -23,13 +23,14 @@ def sftp_send(source, destination, client_dict):
 
     remote_host = client_dict["remote_host"]
     username = client_dict["username"]
+    sftp_client = None
 
     LOG.info("Connecting to server %s with username %s", remote_host, username)
 
     ssh_client = paramiko.SSHClient()
     ssh_client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
 
-    ## TODO(WEI): need to make this timeout handling better
+    # TODO(WEI): need to make this timeout handling better
     retry = 0
     while retry < 8:
         try:
@@ -49,9 +50,10 @@ def sftp_send(source, destination, client_dict):
             time.sleep(10)
 
     LOG.info("Sending file from %s to %s", source, destination)
-    sftp_client.put(source, destination)
-    LOG.info("Done")
-    sftp_client.close()
+    if sftp_client:
+        sftp_client.put(source, destination)
+        LOG.info("Done")
+        sftp_client.close()
     ssh_client.close()
 
 
@@ -69,9 +71,9 @@ def send_dir(params_dict):
             - destination (str): The remote directory to copy `source` into.
             - username (str): The username for the SSH connection.
             - password (str): The password for the SSH connection.
-            - follow_links (bool, optional): Whether or not to follow symbolic links when
+            - follow_links (bool, optional): Whether to follow symbolic links when
                 copying files. Default is True.
-            - clear_known_hosts (bool, optional): Whether or not to clear the known_hosts file
+            - clear_known_hosts (bool, optional): Whether to clear the known_hosts file
                 before making the SSH connection. Default is True.
 
     Raises:
@@ -144,20 +146,19 @@ def send_dir_fallback(source, remote_host, destination, username, password):
         allow_agent=False
     )
     sftp_client = ssh_client.open_sftp()
-    path = ''
     send_img = False
     for items in os.listdir(source):
-        path = source+items
+        path = source + items
         if os.path.isfile(path):
             if items.endswith('.img'):
-                remote_path = destination+'images/'+items
+                remote_path = destination + 'images/' + items
                 LOG.info("Sending file from %s to %s", path, remote_path)
                 sftp_client.put(path, remote_path)
                 send_img = True
             elif items.endswith('.iso'):
                 pass
             else:
-                remote_path = destination+items
+                remote_path = destination + items
                 LOG.info("Sending file from %s to %s", path, remote_path)
                 sftp_client.put(path, remote_path)
     LOG.info("Done")

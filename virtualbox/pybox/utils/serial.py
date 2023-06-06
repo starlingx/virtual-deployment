@@ -47,7 +47,8 @@ def connect(hostname, port=10000, prefix=""):
         # disconnect(sock)
         sock = None
     # TODO (WEI): double check this # pylint: disable=fixme
-    sock.setblocking(0)
+    if sock:
+        sock.setblocking(False)
 
     return sock
 
@@ -67,7 +68,7 @@ def disconnect(sock):
 
 
 # pylint: disable=too-many-arguments, too-many-locals, too-many-branches
-def get_output(stream, prompts=None, timeout=5, log=True, as_lines=True, flush=True):
+def get_output(stream, cmd, prompts=None, timeout=5, log=True, as_lines=True, flush=True):
     # pylint: disable=fixme
     # TODO: Not tested, will not work if kernel or other processes throw data on stdout or stderr
     """
@@ -96,7 +97,7 @@ def get_output(stream, prompts=None, timeout=5, log=True, as_lines=True, flush=T
             pass
 
     # Send command
-    stream.sendall("{cmd}\n".encode('utf-8'))
+    stream.sendall(f"{cmd}\n".encode('utf-8'))
 
     # Get response
     patterns = []

@@ -6,7 +6,16 @@
       jobs:
         - openstack-tox-linters
         - openstack-tox-pylint
+        - tox-unittests
     gate:
       jobs:
         - openstack-tox-linters
         - openstack-tox-pylint
+        - tox-unittests
+
+- job:
+    name: tox-unittests
+    parent: tox
+    description: Run unit tests
+    vars:
+      tox_envlist: unittests

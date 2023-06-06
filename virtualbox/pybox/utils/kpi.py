@@ -14,13 +14,14 @@ STAGES = []
 METRICS = {}
 START = 0
 
+
 def init_kpi_metrics():
     """
     Initializes the global variable START with the current time to start tracking the
     duration of a program.
     """
 
-    global START # pylint: disable=global-statement
+    global START  # pylint: disable=global-statement
     START = time.time()
 
 
@@ -45,7 +46,7 @@ def get_formated_time(sec):
 def set_kpi_metric(metric, duration):
     """Sets the duration of a metric and adds the metric to the global list of STAGES."""
 
-    global METRICS, STAGES # pylint: disable=global-statement, global-variable-not-assigned
+    global METRICS, STAGES  # pylint: disable=global-statement, global-variable-not-assigned
     METRICS[metric] = duration
     STAGES.append(metric)
 
@@ -67,10 +68,10 @@ def get_kpi_str(metric):
     msg = ""
     if metric in STAGES:
         sec = METRICS[metric]
-        msg += (f"  Time in stage '{metric}': {get_formated_time(sec)} \n")
+        msg += f"  Time in stage '{metric}': {get_formated_time(sec)} \n"
     elif metric == 'total' and START:
         duration = time.time() - START
-        msg += (f"  Total time: {get_formated_time(duration)}\n")
+        msg += f"  Total time: {get_formated_time(duration)}\n"
     return msg
 
 
