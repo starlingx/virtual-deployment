@@ -10,7 +10,7 @@ using local domain socket.
 
 import re
 import socket
-from sys import platform, stdout
+from sys import stdout
 import time
 import streamexpect
 from utils.install_log import LOG
@@ -31,17 +31,13 @@ def connect(hostname, port=10000, prefix=""):
     if 'controller-0' in hostname:
         socketname += '_serial'
     LOG.info("Connecting to %s at %s", hostname, socketname)
-    if platform in ('win32', 'win64'):
-        sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM, socket.IPPROTO_TCP)
-    else:
-        sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+
+    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM, socket.IPPROTO_TCP)
+
     try:
-        if platform in ('win32', 'win64'):
-            sock.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1)
-            sock.connect(('localhost', port))
-        else:
-            sock.connect(socketname)
-    except:  # pylint: disable=bare-except
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1)
+        sock.connect(('localhost', port))
+    except: # pylint: disable=bare-except
         LOG.info("Connection failed")
         pass  # pylint: disable=unnecessary-pass
         # disconnect(sock)

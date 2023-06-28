@@ -11,33 +11,12 @@ class ConnectTestCase(unittest.TestCase):
 
     @patch("serial.LOG.info")
     @patch("socket.socket")
-    def test_connect_unix(self, mock_socket, mock_log_info):
-        """
-        Test connect method for Unix platform
-        """
-
-        # Setup
-        serial.platform = 'linux'
-        mock_socket.return_value = mock_socket
-        hostname = 'hostname'
-
-        # Run
-        result = serial.connect(hostname)
-
-        # Assert
-        mock_socket.assert_called_once_with(socket.AF_UNIX, socket.SOCK_STREAM)
-        mock_socket.connect.assert_called_once_with(f"/tmp/{hostname}")
-        self.assertEqual(result, mock_socket)
-
-    @patch("serial.LOG.info")
-    @patch("socket.socket")
     def test_connect_windows(self, mock_socket, mock_log_info):
         """
-        Test connect method for Windows platform
+        Test connect method
         """
 
         # Setup
-        serial.platform = 'win32'
         mock_socket.return_value = mock_socket
         hostname = 'hostname'
         port = 10000
@@ -58,17 +37,17 @@ class ConnectTestCase(unittest.TestCase):
         """
 
         # Setup
-        serial.platform = 'linux'
         mock_socket.return_value = mock_socket
         hostname = 'hostname'
+        port = 10000
         mock_socket.connect.side_effect = Exception
 
         # Run
-        result = serial.connect(hostname)
+        result = serial.connect(hostname, port)
 
         # Assert
-        mock_socket.assert_called_once_with(socket.AF_UNIX, socket.SOCK_STREAM)
-        mock_socket.connect.assert_called_once_with(f"/tmp/{hostname}")
+        mock_socket.assert_called_once_with(socket.AF_INET, socket.SOCK_STREAM, socket.IPPROTO_TCP)
+        mock_socket.connect.assert_called_once_with(('localhost', port))
         mock_log_info.assert_called_with("Connection failed")
         self.assertIsNone(result)
 

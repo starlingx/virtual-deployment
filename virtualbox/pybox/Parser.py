@@ -265,15 +265,6 @@ def parse_networking(parser: ArgumentParser):
                         choices=['hostonly', 'nat'],
                         type=str,
                         default='hostonly')
-    parser.add_argument("--nat-controller-floating-local-ssh-port", help=
-                        """
-                        When oam network is configured as 'nat' a port on
-                        the vbox host is used for connecting to ssh on
-                        floating controller.  No default value is
-                        configured. This is mandatory if --vboxnet-type is
-                        'nat' for non AIO-SX deployments.
-                        """,
-                        type=str)
     parser.add_argument("--nat-controller0-local-ssh-port", help=
                         """
                         When oam network is configured as 'nat' a port on

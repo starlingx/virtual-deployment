@@ -17,7 +17,6 @@ user = getpass.getuser()
 
 if platform in ("win32", "win64"):
     LOGPATH = "C:\\Temp\\pybox_logs"
-    PORT = 10000
 else:
     homedir = os.environ["HOME"]
     LOGPATH = f"{homedir}/vbox_installer_logs"

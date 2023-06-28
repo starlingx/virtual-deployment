@@ -16,7 +16,6 @@ import re
 import tempfile
 import signal
 import sys
-from sys import platform
 import paramiko
 import streamexpect
 import ruamel.yaml
@@ -336,7 +335,6 @@ def create_lab(m_vboxoptions):
             nodes_list.append(node_name)
 
     LOG.info("#### We will create the following nodes: %s", nodes_list)
-    port = 10000
     # pylint: disable=too-many-nested-blocks
     for node in nodes_list:
         LOG.info("#### Creating node: %s", node)
@@ -381,28 +379,16 @@ def create_lab(m_vboxoptions):
                     disk_sizes = item['disks'][no_disks]
                 vboxmanage.vboxmanage_createmedium(node, disk_sizes,
                                                    vbox_home_dir=m_vboxoptions.vbox_home_dir)
-        if platform in ("win32", "win64"):
-            vboxmanage.vboxmanage_modifyvm(
-                node,
-                {
-                    "uartbase": serial_config[0]['uartbase'],
-                    "uartport": serial_config[0]['uartport'],
-                    "uartmode": serial_config[0]['uartmode'],
-                    "uartpath": port,
-                },
-            )
-            port += 1
-        else:
-            vboxmanage.vboxmanage_modifyvm(
-                node,
-                {
-                    "uartbase": serial_config[0]['uartbase'],
-                    "uartport": serial_config[0]['uartport'],
-                    "uartmode": serial_config[0]['uartmode'],
-                    "uartpath": serial_config[0]['uartpath'],
-                    "prefix": m_vboxoptions.userid,
-                },
-            )
+        vboxmanage.vboxmanage_modifyvm(
+            node,
+            {
+                "uartbase": serial_config[0]['uartbase'],
+                "uartport": serial_config[0]['uartport'],
+                "uartmode": serial_config[0]['uartmode'],
+                "uartpath": serial_config[0]['uartpath'],
+            },
+        )
+        serial_config[0]['uartpath'] += 1
 
         if "controller" in node:
             node_type = "controller"
@@ -476,14 +462,6 @@ def create_lab(m_vboxoptions):
                 guest_ip=ip_addr
             )
 
-    # Floating ip port forwarding
-    if m_vboxoptions.vboxnet_type == 'nat' and m_vboxoptions.setup_type != 'AIO-SX':
-        local_port = m_vboxoptions.nat_controller_floating_local_ssh_port
-        ip_addr = m_vboxoptions.controller_floating_ip
-        name = m_vboxoptions.labname + 'controller-float'
-        create_port_forward(name, m_vboxoptions.vboxnet_name,
-                                           local_port=local_port, guest_port='22', guest_ip=ip_addr)
-
     ctrlr0 = m_vboxoptions.labname + '-controller-0'
     vboxmanage.vboxmanage_storagectl(
         ctrlr0,
@@ -550,7 +528,7 @@ def get_hostnames(ignore=None, personalities=['controller', 'storage', 'worker']
             node_name = V_BOX_OPTIONS.labname + f"-controller-{node_id}"
             if ignore and node_name in ignore:
                 continue
-            hostnames[node_name] = f"controller-{id}"
+            hostnames[node_name] = f"controller-{node_id}"
     if V_BOX_OPTIONS.workers and 'worker' in personalities:
         for node_id in range(0, V_BOX_OPTIONS.workers):
             node_name = V_BOX_OPTIONS.labname + f"-worker-{node_id}"
@@ -666,7 +644,7 @@ def create_host_bulk_add():
 
 
 def wait_for_hosts(ssh_client, hostnames, status,
-                   timeout=HostTimeout.HOST_INSTALL, interval=20):
+                   timeout=HostTimeout.HOST_INSTALL, interval=30):
     """
     Wait for a given interval for the host(s) to reach the expected
     status.
@@ -835,9 +813,10 @@ def connect_to_serial(func):
     return func_wrapper
 
 
-def _connect_to_ssh():
+def _connect_to_ssh(my_stage=1):
     # Get ip and port for ssh on floating ip
-    ip_addr, port = get_ssh_ip_and_port()
+
+    ip_addr, port = get_ssh_ip_and_port(my_stage=my_stage)
 
     # Remove ssh key
     # For hostonly adapter we remove port 22 of controller ip
@@ -879,7 +858,11 @@ def connect_to_ssh(func):
 
     def func_wrapper(*args, **kwargs):
         try:
-            ssh = _connect_to_ssh()
+            if 'm_stage' in kwargs and 'm_stage' is not None:
+                m_stage = kwargs['m_stage']
+                ssh = _connect_to_ssh(m_stage)
+            else:
+                ssh = _connect_to_ssh()
             kwargs['ssh_client'] = ssh
             return func(*args, **kwargs)
         finally:
@@ -978,8 +961,7 @@ def stage_config_controller(stream):  # pylint: disable=too-many-locals
         installed and that its serial console stream is open.
     """
 
-    ip_addr, port = get_ssh_ip_and_port(
-        'controller-0')  # Floating ip is not yet configured
+    ip_addr, port = get_ssh_ip_and_port('controller-0')  # Floating ip is not yet configured
 
     #Update localhost.yml with system password
     new_config_ansible = override_ansible_become_pass()
@@ -1010,7 +992,7 @@ def stage_config_controller(stream):  # pylint: disable=too-many-locals
         install_lab.update_platform_cpus(stream, 'controller-0')
 
 
-def get_ssh_ip_and_port(node='floating'):
+def get_ssh_ip_and_port(node="", my_stage=1):
     """
     This function returns the IP address and port of the specified node to use for
     an SSH connection.
@@ -1018,6 +1000,8 @@ def get_ssh_ip_and_port(node='floating'):
     Args:
         node (str, optional): The node to get the IP address and port for.
         Valid values are "floating" (default), "controller-0", and "controller-1".
+        my_stage (int, optional): The stage of lab_setup. When an installation is 
+        already started, use this value to determine which node to connect.
 
     Returns:
         tuple: A tuple containing the IP address and port of the specified node.
@@ -1026,17 +1010,17 @@ def get_ssh_ip_and_port(node='floating'):
         Exception: If an undefined node is specified.
     """
 
+    if my_stage in (1, 2):
+        node = 'controller-0'
+    else:
+        node = 'controller-1'
+
     if V_BOX_OPTIONS.vboxnet_type == 'nat':
         ip_addr = '127.0.0.1'
-        if node == 'floating':
-            if V_BOX_OPTIONS.setup_type != 'AIO-SX':
-                port = V_BOX_OPTIONS.nat_controller_floating_local_ssh_port
-            else:
-                port = V_BOX_OPTIONS.nat_controller0_local_ssh_port
-        elif node == 'controller-0':
+        if node == 'controller-0':
             port = V_BOX_OPTIONS.nat_controller0_local_ssh_port
         elif node == 'controller-1':
-            port = V_BOX_OPTIONS.nat_controller_1_local_ssh_port
+            port = V_BOX_OPTIONS.nat_controller1_local_ssh_port
         else:
             raise Exception(f"Undefined node '{node}'")  # pylint: disable=E0012, W0719
     else:
@@ -1083,7 +1067,7 @@ def stage_rsync_config():
         return
 
     # Get ip and port for ssh on floating ip
-    ip_addr, port = get_ssh_ip_and_port()
+    ip_addr, port = get_ssh_ip_and_port('controller-0')
     # Copy config files to controller
     if V_BOX_OPTIONS.config_files_dir:
         local_path = V_BOX_OPTIONS.config_files_dir
@@ -1152,13 +1136,12 @@ def _run_lab_setup(m_stage, ssh_client):
 def stage_lab_setup1():
     """Calls _run_lab_setup with ssh_client 1"""
 
-    _run_lab_setup(1)  # pylint: disable=no-value-for-parameter
-
+    _run_lab_setup(m_stage=1)  # pylint: disable=no-value-for-parameter
 
 def stage_lab_setup2():
     """Calls _run_lab_setup with ssh_client 2"""
 
-    _run_lab_setup(2)  # pylint: disable=no-value-for-parameter
+    _run_lab_setup(m_stage=2)  # pylint: disable=no-value-for-parameter
 
 
 def stage_lab_setup3():
@@ -1300,8 +1283,8 @@ def stage_install_nodes(ssh_client):
     for virtual_machine in powered_off:
         LOG.info("#### Powering on VM: %s", virtual_machine)
         vboxmanage.vboxmanage_startvm(virtual_machine, V_BOX_OPTIONS.headless, force=True)
-        LOG.info("Give VM 20s to boot.")
-        time.sleep(20)
+        LOG.info("Give VM 180s to boot.")
+        time.sleep(180)
 
     ctrl0 = V_BOX_OPTIONS.labname + "-controller-0"
     hostnames = list(get_hostnames(ignore=[ctrl0]).values())
@@ -1334,6 +1317,7 @@ def stage_unlock_controller1(ssh_client):
                 timeout=60)
 
     LOG.info("#### waiting for controller-1 to be available.")
+    time.sleep(120)
     wait_for_hosts(ssh_client, ['controller-1'], 'available')
 
 
@@ -1804,7 +1788,6 @@ AIO_DX_STAGES = [
     STG_INSTALL_NODES,
     STG_LAB_SETUP2,
     STG_UNLOCK_CONTROLLER1,
-    STG_LAB_SETUP3,
     STG_ENABLE_KUBERNETES,
 ]
 
@@ -1926,10 +1909,6 @@ def validate(v_box_opt, m_stages):
     err = False
     # Generic
     if v_box_opt.vboxnet_type == 'nat':
-        if v_box_opt.setup_type != AIO_SX:
-            if not v_box_opt.nat_controller_floating_local_ssh_port:
-                print("Please set --nat-controller-floating-local-ssh-port")
-                err = True
         if not v_box_opt.nat_controller0_local_ssh_port:
             print("Please set --nat-controller0-local-ssh-port")
             err = True

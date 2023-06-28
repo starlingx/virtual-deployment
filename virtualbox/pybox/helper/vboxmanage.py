@@ -14,7 +14,6 @@ import getpass
 import time
 
 from sys import platform
-from consts import env
 from utils.install_log import LOG
 
 
@@ -388,7 +387,7 @@ def vboxmanage_modifyvm(hostname, vm_config=None):
         cmd.extend([f'--nic{vm_config["nicnum"]}', "nat"])
 
     if _is_uart_configured(vm_config):
-        uart_config = _add_uart(hostname, vm_config)
+        uart_config = _add_uart(vm_config)
         cmd.extend(uart_config)
 
     if _contains_value("nicbootprio2", vm_config):
@@ -494,12 +493,11 @@ def _is_uart_configured(vm_config):
     )
 
 
-def _add_uart(hostname, vm_config):
+def _add_uart(vm_config):
     """
     Constructs a list of options for the UART device based on the values in vm_config.
 
     Args:
-        hostname (str): Name of the virtual machine.
         vm_config (dict): A dictionary representing the configuration options for the VM.
 
     Returns:
@@ -511,18 +509,7 @@ def _add_uart(hostname, vm_config):
     uart_config.extend([f'{vm_config["uartport"]}'])
     uart_config.extend(["--uartmode1"])
     uart_config.extend([f'{vm_config["uartmode"]}'])
-    prefix = ""
-
-    if platform in ("win32", "win64"):
-        uart_config.extend([f"{env.PORT}"])
-        env.PORT += 1
-    else:
-        if _contains_value("prefix", vm_config):
-            prefix = f'{vm_config["prefix"]}_'
-        if "controller-0" in hostname:
-            uart_config.extend([f'{vm_config["uartpath"]}{prefix}{hostname}_serial'])
-        else:
-            uart_config.extend([f'{vm_config["uartpath"]}{prefix}{hostname}'])
+    uart_config.extend([f'{vm_config["uartpath"]}'])
 
     return uart_config
 
