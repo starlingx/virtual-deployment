@@ -2,3 +2,9 @@
 - project:
     templates:
       - noop-jobs
+    check:
+      jobs:
+        - openstack-tox-linters
+    gate:
+      jobs:
+        - openstack-tox-linters
