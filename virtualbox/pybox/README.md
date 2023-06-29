@@ -129,7 +129,6 @@ will be configured and used.
 
     ```shell
     VBoxManage natnetwork add --netname NatNetwork --network 10.10.10.0/24 --dhcp off --ipv6 on
-    VBoxManage natnetwork modify --netname NatNetwork --port-forward-4 http-8080:tcp:[]:8080:[10.10.10.3]:8080
     ```
 
 3. Checkout the repository, and set up Python's Virtual Environment with:
@@ -163,8 +162,9 @@ running it):
       --setup-type AIO-SX \
       --iso-location "$HOME/Downloads/stx-8.iso" \
       --labname StarlingX --install-mode serial \
-      --config-files-dir ./configs/aio-sx/ \
-      --ansible-controller-config ./configs/aio-sx/localhost.yml \
+      --config-files-dir ./config/labSetupFiles/ \
+      --ansible-controller-config ./config/ansibleFiles/localhost.yml \
+      --kubernetes-config-files ./config/kubeFiles/ \
       --vboxnet-type nat \
       --vboxnet-name NatNetwork \
       --nat-controller0-local-ssh-port 3122 \

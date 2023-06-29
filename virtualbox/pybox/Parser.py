@@ -190,6 +190,14 @@ def parse_config_location(parser: ArgumentParser):
                         Path to the config file to use
                         """,
                         action='append')
+    parser.add_argument("--kubernetes-config-files", help=
+                        """
+                        Path to a local YAML files (admin-login.yaml and
+                        dashboard-values.yml) that will be copied to the
+                        home directory of the controller-0 for the kubernetes
+                        dashboard instalation and configuration.
+                        """,
+                        type=str)
 
 
 def parse_disk_info(parser: ArgumentParser):
@@ -284,6 +292,21 @@ def parse_networking(parser: ArgumentParser):
                         installed.
                         """,
                         type=str)
+    parser.add_argument("--horizon-dashboard-port", help=
+                        """
+                        Port for the visualization of the StarlingX
+                        Horizon dashboard. If no port value is set, it defaults to port 8080
+                        """,
+                        type=str,
+                        default='8080')
+    parser.add_argument("--kubernetes-dashboard-port", help=
+                        """
+                        Port for the visualization of the kubernetes
+                        dashboard. If no port value is set, it default
+                        to port 32000
+                        """,
+                        type=str,
+                        default='32000')
 
 
 def parse_custom_scripts(parser: ArgumentParser):

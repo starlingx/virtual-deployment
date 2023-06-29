@@ -1,0 +1,12 @@
+---
+service:
+  type: NodePort
+  nodePort: 32000
+
+rbac:
+  create: true
+  clusterAdminRole: true
+
+serviceAccount:
+  create: true
+  name: kubernetes-dashboard
