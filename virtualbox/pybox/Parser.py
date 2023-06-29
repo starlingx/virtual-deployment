@@ -204,6 +204,12 @@ def parse_config_location(parser: ArgumentParser):
                         dashboard instalation and configuration.
                         """,
                         type=str)
+    parser.add_argument("--openstack-package-location", help=
+                        """
+                        Path to stx-openstack package location
+                        """,
+                        type=str,
+                        default=None)
 
 
 def parse_disk_info(parser: ArgumentParser):

@@ -146,7 +146,13 @@ will be configured and used.
       -O $HOME/Downloads/stx-8.iso
     ```
 
-5. Now you're ready to run the script. From the `/virtualbox/pybox`
+5. (Optional) Get the latest stx-openstack application package if you want to install it:
+    ```shell
+    wget https://mirror.starlingx.cengn.ca/mirror/starlingx/release/latest_release/debian/monolithic/outputs/helm-charts/stx-openstack-1.0-1.stx.6-debian-stable-latest.tgz\
+      -O $HOME/Downloads/stx-openstack-pkg.tgz
+    ```
+
+6. Now you're ready to run the script. From the `/virtualbox/pybox`
 folder, do (remember to change the password on the below command before 
 running it):
 
