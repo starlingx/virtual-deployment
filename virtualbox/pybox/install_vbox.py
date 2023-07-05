@@ -268,6 +268,41 @@ def get_disk_sizes(comma_list):
     return sizes
 
 
+def create_port_forward(hostname, network, local_port, guest_port, guest_ip):
+    """
+    Create a port forwarding rule for a NAT network in VirtualBox.
+
+    Args:
+        hostname (str): Name of the virtual machine.
+        network (str): Name of the NAT network.
+        local_port (str): The local port number to forward.
+        guest_port (str): The port number on the guest to forward to.
+        guest_ip (str): The IP address of the guest to forward to.
+
+    Returns:
+        None
+    """
+    if not vboxmanage.vboxmanage_addportforward(hostname, local_port, guest_ip, guest_port, network):
+        rule_name = vboxmanage.vboxmanage_getrulename(network, local_port)
+        if not rule_name:
+            LOG.info(
+                "Could not add a port-forwarding rule using port %s, and could not find any rule already using it. Check the Nat Network and/or local port.", local_port)
+            LOG.info("Aborting!")
+            sys.exit(1)
+        LOG.info(
+            "Trying to create a port-forwarding rule with port: %s, but it is already in use with rule name: %s",
+            local_port,
+            rule_name)
+
+        LOG.info("Rewrite rule? (y/n)")
+        choice = input().lower()
+        if choice == 'y':
+            vboxmanage.vboxmanage_deleteportforward(rule_name, network)
+            vboxmanage.vboxmanage_addportforward(hostname, local_port, guest_ip, guest_port, network)
+        else:
+            LOG.info("Ignoring the creation of the port-forward rule and continuing installation!")
+
+
 # pylint: disable=too-many-locals, too-many-branches, too-many-statements
 def create_lab(m_vboxoptions):
     """
@@ -424,13 +459,16 @@ def create_lab(m_vboxoptions):
 
                 # Add port forward rule for StarlingX dashboard visualization at 8080
                 rule_name = m_vboxoptions.labname + "-horizon-dashbord"
-                vboxmanage.vboxmanage_port_forward(rule_name,
-                                                   m_vboxoptions.vboxnet_name,               local_port=m_vboxoptions.horizon_dashboard_port, guest_port='8080', guest_ip=ip_addr)
+                create_port_forward(rule_name,
+                                    m_vboxoptions.vboxnet_name,
+                                    local_port=m_vboxoptions.horizon_dashboard_port,
+                                    guest_port='8080',
+                                    guest_ip=ip_addr)
 
             elif 'controller-1' in node:
                 local_port = m_vboxoptions.nat_controller1_local_ssh_port
                 ip_addr = m_vboxoptions.controller1_ip
-            vboxmanage.vboxmanage_port_forward(
+            create_port_forward(
                 node,
                 m_vboxoptions.vboxnet_name,
                 local_port=local_port,
@@ -443,7 +481,7 @@ def create_lab(m_vboxoptions):
         local_port = m_vboxoptions.nat_controller_floating_local_ssh_port
         ip_addr = m_vboxoptions.controller_floating_ip
         name = m_vboxoptions.labname + 'controller-float'
-        vboxmanage.vboxmanage_port_forward(name, m_vboxoptions.vboxnet_name,
+        create_port_forward(name, m_vboxoptions.vboxnet_name,
                                            local_port=local_port, guest_port='22', guest_ip=ip_addr)
 
     ctrlr0 = m_vboxoptions.labname + '-controller-0'
@@ -1378,9 +1416,11 @@ def stage_enable_kubernetes(ssh_client):
     ip_addr = V_BOX_OPTIONS.controller0_ip
     rule_name = V_BOX_OPTIONS.labname + "-kubernetes-dasboard"
 
-    vboxmanage.vboxmanage_port_forward(rule_name, V_BOX_OPTIONS.vboxnet_name,
-                                 local_port=V_BOX_OPTIONS.kubernetes_dashboard_port,
-                                       guest_port='32000', guest_ip=ip_addr)
+    create_port_forward(rule_name,
+                        V_BOX_OPTIONS.vboxnet_name,
+                        local_port=V_BOX_OPTIONS.kubernetes_dashboard_port,
+                        guest_port='32000',
+                        guest_ip=ip_addr)
 
     LOG.info("###### Installing Kubernetes dashboard ######")
 

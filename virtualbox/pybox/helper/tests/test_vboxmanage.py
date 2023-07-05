@@ -3,6 +3,7 @@ Unit tests related to vboxmanage
 """
 
 import unittest
+import subprocess
 from unittest.mock import patch, call
 import vboxmanage
 
@@ -953,56 +954,6 @@ class ContainsValueTestCase(unittest.TestCase):
         self.assertFalse(result)
 
 
-class PortForwardTestCase(unittest.TestCase):
-    """
-    Class to test vboxmanage_port_forward method
-    """
-
-    @patch('vboxmanage.subprocess')
-    def test_vboxmanage_port_forward(self, mock_subprocess):
-        """
-        Test vboxmanage_port_forward method
-        """
-
-        hostname = "test-host"
-        network = "natnet1"
-        local_port = 1022
-        guest_port = 22
-        guest_ip = "192.168.15.5"
-
-        # Run
-        vboxmanage.vboxmanage_port_forward(hostname, network, local_port, guest_port, guest_ip)
-
-        # Assert
-        rule_name = f"{hostname}-{guest_port}"
-
-        # Assert delete command was called
-        delete_cmd = [
-            "vboxmanage",
-            "natnetwork",
-            "modify",
-            "--netname",
-            network,
-            "--port-forward-4",
-            "delete",
-            rule_name,
-        ]
-        mock_subprocess.check_output.assert_any_call(delete_cmd, stderr=mock_subprocess.STDOUT)
-
-        # Assert create command was called
-        rule = f"{rule_name}:tcp:[]:{local_port}:[{guest_ip}]:{guest_port}"
-        create_cmd = [
-            "vboxmanage",
-            "natnetwork",
-            "modify",
-            "--netname",
-            network,
-            "--port-forward-4",
-            rule,
-        ]
-        mock_subprocess.check_output.assert_any_call(create_cmd, stderr=mock_subprocess.STDOUT)
-
-
 class StorageCtlTestCase(unittest.TestCase):
     """
     Class to test vboxmanage_storagectl method
@@ -1399,6 +1350,230 @@ class RestoreSnapshotTestCase2(unittest.TestCase):
 
         with self.assertRaises(AssertionError):
             vboxmanage.vboxmanage_restoresnapshot(["test-host"], None)
+
+class VboxmanageAddportforwardTestCase(unittest.TestCase):
+    """
+    Class to test vboxmanage_addportforward method
+    """
+
+    def setUp(self):
+        """
+        Method to set up the parameters used on the tests in this class
+        """
+
+        # Set up the test parameters
+        self.rule_name = "rule1"
+        self.local_port = "8080"
+        self.guest_ip = "10.10.10.1"
+        self.guest_port = "80"
+        self.network = "NatNetwork"
+
+    @patch('subprocess.check_output')
+    @patch('utils.install_log.LOG.info')
+    def test_vboxmanage_addportforward_success(self, mock_log, mock_check_output):
+        """
+        Test vboxmanage_addportforward method with success
+        """
+
+        # Setup
+        mock_check_output.return_value = b''
+
+        # Run
+        result = vboxmanage.vboxmanage_addportforward(self.rule_name, self.local_port, self.guest_ip, self.guest_port,
+                                           self.network)
+
+        # Assert
+        mock_log.assert_called_once_with(
+            "Creating port-forwarding rule to: %s", "rule1:tcp:[]:8080:[10.10.10.1]:80")
+
+        mock_check_output.assert_called_once_with([
+            "vboxmanage",
+            "natnetwork",
+            "modify",
+            "--netname",
+            "NatNetwork",
+            "--port-forward-4",
+            "rule1:tcp:[]:8080:[10.10.10.1]:80"
+        ], stderr=subprocess.STDOUT)
+
+        self.assertTrue(result)
+
+    @patch('subprocess.check_output')
+    @patch('utils.install_log.LOG.info')
+    def test_vboxmanage_addportforward_error(self, mock_log, mock_check_output):
+        """
+        Test vboxmanage_addportforward method with error
+        """
+
+        # Setup
+        mock_check_output.side_effect = subprocess.CalledProcessError(returncode=1, cmd='vboxmanage')
+
+        # Run
+        result = vboxmanage.vboxmanage_addportforward(self.rule_name, self.local_port, self.guest_ip, self.guest_port,
+                                           self.network)
+
+        # Assert
+        mock_log.assert_any_call(
+            "Creating port-forwarding rule to: %s", "rule1:tcp:[]:8080:[10.10.10.1]:80")
+        mock_log.assert_any_call(
+            "Error while trying to create port-forwarding rule. Continuing installation!")
+
+        mock_check_output.assert_called_once_with([
+            "vboxmanage",
+            "natnetwork",
+            "modify",
+            "--netname",
+            "NatNetwork",
+            "--port-forward-4",
+            "rule1:tcp:[]:8080:[10.10.10.1]:80"
+        ], stderr=subprocess.STDOUT)
+
+        self.assertFalse(result)
+
+
+class VboxmanageDeleteportforwardTestCase(unittest.TestCase):
+    """
+    Class to test vboxmanage_deleteportforward method
+    """
+
+    def setUp(self):
+        """
+        Method to set up the parameters used on the tests in this class
+        """
+
+        # Set up the test parameters
+        self.rule_name = "rule1"
+        self.network = "NatNetwork"
+
+    @patch('subprocess.check_output')
+    @patch('utils.install_log.LOG.info')
+    def test_vboxmanage_deleteportforward_success(self, mock_log, mock_check_output):
+        """
+        Test vboxmanage_deleteportforward method with success
+        """
+
+        # Setup
+        mock_check_output.return_value = b''
+
+        # Run
+        result = vboxmanage.vboxmanage_deleteportforward(self.rule_name, self.network)
+
+        # Assert
+        mock_log.assert_called_once_with(
+            "Removing previous forwarding rule '%s' from NAT network '%s'", "rule1", "NatNetwork")
+
+        mock_check_output.assert_called_once_with([
+            "vboxmanage",
+            "natnetwork",
+            "modify",
+            "--netname",
+            "NatNetwork",
+            "--port-forward-4",
+            "delete",
+            "rule1"
+        ], stderr=subprocess.STDOUT)
+
+        self.assertIsNone(result)
+
+    @patch('subprocess.check_output')
+    @patch('utils.install_log.LOG.info')
+    def test_vboxmanage_deleteportforward_error(self, mock_log, mock_check_output):
+        """
+        Test vboxmanage_deleteportforward method with error
+        """
+
+        # Setup
+        mock_check_output.side_effect = subprocess.CalledProcessError(returncode=1, cmd='vboxmanage')
+
+        # Run
+        result = vboxmanage.vboxmanage_deleteportforward(self.rule_name, self.network)
+
+        # Assert
+        mock_log.assert_any_call(
+            "Removing previous forwarding rule '%s' from NAT network '%s'", "rule1", "NatNetwork")
+        mock_log.assert_any_call(
+            "Error while trying to delete port-forwarding rule. Continuing installation!")
+
+        mock_check_output.assert_called_once_with([
+            "vboxmanage",
+            "natnetwork",
+            "modify",
+            "--netname",
+            "NatNetwork",
+            "--port-forward-4",
+            "delete",
+            "rule1"
+        ], stderr=subprocess.STDOUT)
+
+        self.assertFalse(result)
+
+
+class VboxmanageGetrulenameTestcase(unittest.TestCase):
+    """
+    Class to test vboxmanage_getrulename method
+    """
+
+    def setUp(self):
+        """
+        Method to set up the parameters used on the tests in this class
+        """
+
+        # Mock the subprocess.check_output function to return sample output
+        self.mock_output = b'''
+        NetworkName:    NatNetwork\nIP:             10.10.10.1\nNetwork:        10.10.10.0/24\nIPv6 Enabled:   Yes\nIPv6 Prefix:    fd17:625c:f037:2::/64\nDHCP Enabled:   Yes\nEnabled:        Yes\nPort-forwarding (ipv4)\n        Rule1:tcp:[]:8080:[10.10.10.3]:80\n        Rule2:tcp:[]:32000:[10.10.10.4]:53\nloopback mappings (ipv4)\n        127.0.0.1=2'''
+
+        # Set up the test parameters
+        self.network = "NatNetwork"
+        self.local_port = "8080"
+        self.existing_rule_name = "Rule1"
+        self.nonexistent_rule_name = ""
+        self.no_network = "NatNetwork1"
+        self.no_local_port = "1234"
+
+    @patch('subprocess.check_output')
+    def test_existing_rule(self, mock_check_output):
+        """
+        Test vboxmanage_getrulename method with existing rule
+        """
+
+        # Setup
+        mock_check_output.return_value = self.mock_output
+
+        # Run
+        rule_name = vboxmanage.vboxmanage_getrulename(self.network, self.local_port)
+
+        # Assert
+        self.assertEqual(rule_name, self.existing_rule_name)
+
+    @patch('subprocess.check_output')
+    def test_no_rule(self, mock_check_output):
+        """
+        Test vboxmanage_getrulename method with no rule found
+        """
+
+        # Setup
+        mock_check_output.return_value = self.mock_output
+
+        # Run
+        rule_name = vboxmanage.vboxmanage_getrulename(self.network, self.no_local_port)
+
+        # Assert
+        self.assertEqual(rule_name, self.nonexistent_rule_name)
+
+    @patch('subprocess.check_output')
+    def test_no_network(self, mock_check_output):
+        """
+        Test vboxmanage_getrulename method with no network found
+        """
+
+        # Setup
+        mock_check_output.return_value = self.mock_output
+
+        # Run
+        rule_name = vboxmanage.vboxmanage_getrulename(self.no_network, self.local_port)
+
+        # Assert
+        self.assertEqual(rule_name, self.nonexistent_rule_name)
 
 
 if __name__ == '__main__':

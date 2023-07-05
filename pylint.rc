@@ -8,6 +8,7 @@ rcfile=pylint.rc
 
 # Add files or directories to the blacklist. Should be base names, not paths.
 ignore=tests
+ignore-patterns=test_*
 
 # Pickle collected data for later comparisons.
 persistent=yes

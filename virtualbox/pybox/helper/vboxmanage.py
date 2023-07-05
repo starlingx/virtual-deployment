@@ -531,60 +531,6 @@ def _contains_value(key, dictionary):
     return key in dictionary and dictionary[key]
 
 
-def vboxmanage_port_forward(hostname, network, local_port, guest_port, guest_ip):
-    """
-    Configures port forwarding for a NAT network in VirtualBox.
-
-    Args:
-        hostname (str): Name of the virtual machine.
-        network (str): Name of the NAT network.
-        local_port (int): The local port number to forward.
-        guest_port (int): The port number on the guest to forward to.
-        guest_ip (str): The IP address of the guest to forward to.
-
-    Returns:
-        None
-    """
-
-    # VBoxManage natnetwork modify --netname natnet1 --port-forward-4
-    # "ssh:tcp:[]:1022:[192.168.15.5]:22"
-    rule_name = f"{hostname}-{guest_port}"
-    # Delete previous entry, if any
-    LOG.info(
-        "Removing previous forwarding rule '%s' from NAT network '%s'",
-        rule_name,
-        network,
-    )
-    cmd = [
-        "vboxmanage",
-        "natnetwork",
-        "modify",
-        "--netname",
-        network,
-        "--port-forward-4",
-        "delete",
-        rule_name,
-    ]
-    try:
-        subprocess.check_output(cmd, stderr=subprocess.STDOUT)
-    except subprocess.CalledProcessError:
-        pass
-
-    # Add new rule
-    rule = f"{rule_name}:tcp:[]:{local_port}:[{guest_ip}]:{guest_port}"
-    LOG.info("Updating port-forwarding rule to: %s", rule)
-    cmd = [
-        "vboxmanage",
-        "natnetwork",
-        "modify",
-        "--netname",
-        network,
-        "--port-forward-4",
-        rule,
-    ]
-    subprocess.check_output(cmd, stderr=subprocess.STDOUT)
-
-
 def vboxmanage_storagectl(hostname=None, storectl="sata", hostiocache="off"):
     """
     This creates a storage controller on the host.
@@ -876,3 +822,104 @@ def vboxmanage_restoresnapshot(host=None, name=None):
         ["vboxmanage", "snapshot", host, "restore", name], stderr=subprocess.STDOUT
     )
     time.sleep(10)
+
+
+def vboxmanage_getrulename(network, local_port):
+    """
+    Get port-forwarding rule for given NAT network and local port in VirtualBox.
+
+    Args:
+        network (str): Name of the NAT network.
+        local_port (str): The local port number.
+
+    Returns:
+        (str): Name of rule or empty
+    """
+    # List information about all nat networks in VirtualBox
+    cmd = ["vboxmanage", "list", "natnets"]
+    result = subprocess.check_output(cmd, stderr=subprocess.STDOUT)
+    natpattern = r"NetworkName:(.*?)loopback mappings \(ipv4\)"
+    natnetworks = re.findall(natpattern,result.decode(),re.DOTALL)
+
+    # Get the rule name of the given local port in the given natnetwork
+    for natnetwork in natnetworks:
+        natinfo = natnetwork.strip().split('\n')
+        if natinfo[0] == network:
+            try:
+                startindex = natinfo.index("Port-forwarding (ipv4)")
+            except ValueError:
+                # If no index is found the function return an empty string
+                return ""
+            for index in range (startindex+1,len(natinfo)):
+                rule = natinfo[index].strip()
+
+                parsed_rule = rule.split(':')
+                if int(parsed_rule[3]) == int(local_port):
+                    return parsed_rule[0]
+    return ""
+
+
+def vboxmanage_addportforward(rule_name, local_port, guest_ip, guest_port, network):
+    """
+    Add port-forwarding rule for a NAT network in VirtualBox.
+
+    Args:
+        rule_name (str): Name of the port-forward rule to be added.
+        local_port (str): The local port number to forward.
+        guest_ip (str): The IP address of the guest to forward to.
+        guest_port (str): The port number on the guest to forward to.
+        network (str): Name of the NAT network.
+
+    Returns:
+        True if the port was added
+        False if an error occurred when trying to add the port-forward rule.
+    """
+    rule = f"{rule_name}:tcp:[]:{local_port}:[{guest_ip}]:{guest_port}"
+    LOG.info("Creating port-forwarding rule to: %s", rule)
+    cmd = [
+        "vboxmanage",
+        "natnetwork",
+        "modify",
+        "--netname",
+        network,
+        "--port-forward-4",
+        rule,
+    ]
+    try:
+        subprocess.check_output(cmd, stderr=subprocess.STDOUT)
+    except subprocess.CalledProcessError:
+        LOG.info("Error while trying to create port-forwarding rule. Continuing installation!")
+        return False
+    return True
+
+
+def vboxmanage_deleteportforward(rule_name, network):
+    """
+    Delete port-forwarding rule for a NAT network in VirtualBox.
+
+    Args:
+        rule_name (str): Name of the port-forward rule to be deleted.
+        network (str): Name of the NAT network.
+
+    Returns:
+        None
+    """
+    LOG.info(
+        "Removing previous forwarding rule '%s' from NAT network '%s'",
+        rule_name,
+        network,
+    )
+    cmd = [
+        "vboxmanage",
+        "natnetwork",
+        "modify",
+        "--netname",
+        network,
+        "--port-forward-4",
+        "delete",
+        rule_name,
+    ]
+    try:
+        subprocess.check_output(cmd, stderr=subprocess.STDOUT)
+    except subprocess.CalledProcessError:
+        LOG.info("Error while trying to delete port-forwarding rule. Continuing installation!")
