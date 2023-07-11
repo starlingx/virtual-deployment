@@ -1,0 +1,10 @@
+---
+bridge_interface: madbr
+ext_network: 172.30.20.0/24
+ext_IP: 172.30.20.1/24
+controller: madcloud
+worker: madnode
+storage: storage
+worker_nodes_num: '1'
+storage_nodes_num: '1'
+domain_dir: 'vms'

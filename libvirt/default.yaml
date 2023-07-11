@@ -1,0 +1,10 @@
+---
+bridge_interface: stxbr
+ext_network: 10.10.10.0/24
+ext_IP: 10.10.10.1/24
+controller: controller
+worker: worker
+storage: storage
+worker_nodes_num: '1'
+storage_nodes_num: '1'
+domain_dir: 'vms'

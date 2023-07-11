@@ -28,8 +28,9 @@ an interactive shell that configures everything.  Here's an example::
 	export EXTERNAL_NETWORK=172.30.20.0/24
 	export EXTERNAL_IP=172.30.20.1/24
 
-There is also a script ``cleanup_network.sh`` that will remove networking
-configuration from libvirt.
+Using ``./readconfig.sh madcloud.yaml`` also sets the madcloud
+environment variables. Use ``default.yaml`` or ``madcloud.yaml`` as
+templates to make custom configurations.
 
 Networking
 ----------
@@ -40,7 +41,11 @@ Set the BRIDGE_INTERFACE environment variable if you need to change stxbr to
 something unique.
 
 The ``destroy_network.sh`` script does the reverse, and should not be used lightly.
-It should also only be used after all of the VMs created below have been destroyed.
+It should also only be used after all of the VMs created below have been
+destroyed.
+
+There is also a script ``cleanup_network.sh`` that will remove networking
+configuration from libvirt.
 
 Controllers
 -----------
