@@ -134,7 +134,7 @@ will be configured and used.
 3. Checkout the repository, and set up Python's Virtual Environment with:
 
     ```shell
-    git clone https://opendev.org/starlingx/tools.git
+    git clone https://opendev.org/starlingx/virtual-deployment.git
     cd virtual-deployment/virtualbox/pybox
     python3 -m venv venv
     source ./venv/bin/activate
