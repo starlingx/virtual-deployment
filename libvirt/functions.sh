@@ -1,4 +1,11 @@
 #!/usr/bin/env bash
+#
+# SPDX-License-Identifier: Apache-2.0
+#
+# Copyright (c) 2023 Wind River Systems, Inc.
+#
+
+source set_defaults.sh
 
 usage() {
     echo "$0 [-h] [-c <configuration>] [-i <iso image>]"
@@ -32,6 +39,24 @@ configuration_check() {
         echo "simplex, duplex, controllerstorage, dedicatedstorage"
         exit 1
     fi
+}
+
+get_disk(){
+
+    local field=$1
+    local num=$2
+    local diskdir
+
+    if [ -n "$CONFIG_FILE" ] && [ -f "$CONFIG_FILE" ]; then
+        diskdir=$( ./config.py $CONFIG_FILE $field $num disk )
+    fi
+
+    if [ -z "$diskdir" ]; then
+        # DEFAULT_DISK_DIR is always defined because the calling scripts
+        # is required to source set_defaults.sh
+        diskdir=$DEFAULT_DISK_DIR
+    fi
+    echo $diskdir
 }
 
 # delete a node's disk file in a safe way
@@ -77,6 +102,8 @@ create_controller() {
     local BRIDGE_INTERFACE=$3
     local ISOIMAGE=$4
     local DOMAIN_FILE
+    local DISK_LOCATION
+
     if ([ "$CONFIGURATION" == "simplex" ]); then
         CONTROLLER_NODE_NUMBER=0
     else
@@ -85,6 +112,15 @@ create_controller() {
     for ((i=0; i<=$CONTROLLER_NODE_NUMBER; i++)); do
         CONTROLLER_NODE=${CONFIGURATION}-${CONTROLLER}-${i}
         DOMAIN_FILE=${DOMAIN_DIRECTORY}/${CONTROLLER_NODE}.xml
+
+        DISK_LOCATION="$( get_disk controllerlist $i )"
+        mkdir -p "${DISK_LOCATION}"
+        if [ $? -ne 0 ]; then
+            echo -n "Cannot create directory for virtual disks: "
+            echo "${DISK_LOCATION}"
+            return 1
+        fi
+
         if ([ "$CONFIGURATION" == "simplex" ] || [ "$CONFIGURATION" == "duplex" ]); then
             DISK_0_SIZE=600
             cp controller_allinone.xml ${DOMAIN_FILE}
@@ -94,20 +130,20 @@ create_controller() {
         fi
         sed -i -e "
             s,NAME,${CONTROLLER_NODE},
-            s,DISK0,/var/lib/libvirt/images/${CONTROLLER_NODE}-0.img,
-            s,DISK1,/var/lib/libvirt/images/${CONTROLLER_NODE}-1.img,
+            s,DISK0,${DISK_LOCATION}/${CONTROLLER_NODE}-0.img,
+            s,DISK1,${DISK_LOCATION}/${CONTROLLER_NODE}-1.img,
             s,%BR1%,${BRIDGE_INTERFACE}1,
             s,%BR2%,${BRIDGE_INTERFACE}2,
             s,%BR3%,${BRIDGE_INTERFACE}3,
             s,%BR4%,${BRIDGE_INTERFACE}4,
         " ${DOMAIN_FILE}
-        sudo qemu-img create -f qcow2 /var/lib/libvirt/images/${CONTROLLER_NODE}-0.img ${DISK_0_SIZE}G
-        sudo qemu-img create -f qcow2 /var/lib/libvirt/images/${CONTROLLER_NODE}-1.img 200G
+        sudo qemu-img create -f qcow2 ${DISK_LOCATION}/${CONTROLLER_NODE}-0.img ${DISK_0_SIZE}G
+        sudo qemu-img create -f qcow2 ${DISK_LOCATION}/${CONTROLLER_NODE}-1.img 200G
         if ([ "$CONFIGURATION" == "simplex" ] || [ "$CONFIGURATION" == "duplex" ]); then
             sed -i -e "
-                s,DISK2,/var/lib/libvirt/images/${CONTROLLER_NODE}-2.img,
+                s,DISK2,${DISK_LOCATION}/${CONTROLLER_NODE}-2.img,
             " ${DOMAIN_FILE}
-            sudo qemu-img create -f qcow2 /var/lib/libvirt/images/${CONTROLLER_NODE}-2.img 200G
+            sudo qemu-img create -f qcow2 ${DISK_LOCATION}/${CONTROLLER_NODE}-2.img 200G
         fi
         if [ $i -eq 0 ]; then
             sed -i -e "s,ISO,${ISOIMAGE}," ${DOMAIN_FILE}
@@ -125,12 +161,14 @@ create_controller() {
 destroy_controller() {
     local CONFIGURATION=$1
     local CONTROLLER=$2
+    local DISK_LOCATION
     if ([ "$CONFIGURATION" == "simplex" ]); then
         CONTROLLER_NODE_NUMBER=0
     else
         CONTROLLER_NODE_NUMBER=1
     fi
     for ((i=0; i<=$CONTROLLER_NODE_NUMBER; i++)); do
+        DISK_LOCATION="$( get_disk controllerlist $i )"
         CONTROLLER_NODE=${CONFIGURATION}-${CONTROLLER}-${i}
         DOMAIN_FILE=$DOMAIN_DIRECTORY/$CONTROLLER_NODE.xml
         if virsh list --all --name | grep ${CONTROLLER_NODE}; then
@@ -140,10 +178,10 @@ destroy_controller() {
                 sudo virsh destroy ${CONTROLLER_NODE}
             fi
             sudo virsh undefine ${CONTROLLER_NODE}
-            delete_disk /var/lib/libvirt/images/${CONTROLLER_NODE}-0.img
-            delete_disk /var/lib/libvirt/images/${CONTROLLER_NODE}-1.img
+            delete_disk ${DISK_LOCATION}/${CONTROLLER_NODE}-0.img
+            delete_disk ${DISK_LOCATION}/${CONTROLLER_NODE}-1.img
             if ([ "$CONFIGURATION" == "simplex" ] || [ "$CONFIGURATION" == "duplex" ]); then
-                delete_disk /var/lib/libvirt/images/${CONTROLLER_NODE}-2.img
+                delete_disk ${DISK_LOCATION}/${CONTROLLER_NODE}-2.img
             fi
             [ -e ${DOMAIN_FILE} ] && delete_xml ${DOMAIN_FILE}
         fi
@@ -153,16 +191,35 @@ destroy_controller() {
 # Create a Node
 create_node() {
     local IDENTITY=$1
-    local NODE=$2
-    local BRIDGE_INTERFACE=$3
+    local INDEX=$2
+    local CONFIGURATION=$3
+    local BRIDGE_INTERFACE=$4
+    local DISK_LOCATION
+    local NODE
+
+    if [ $IDENTITY == 'worker' ]; then
+        NODE="${CONFIGURATION}-${WORKER}-${INDEX}"
+        DISK_LOCATION="$( get_disk workerlist $INDEX )"
+    elif [ $IDENTITY == 'storage' ]; then
+        NODE="${CONFIGURATION}-${STORAGE}-${INDEX}"
+        DISK_LOCATION="$( get_disk storagelist $INDEX )"
+    fi
+    mkdir -p "${DISK_LOCATION}"
+    if [ $? -ne 0 ]; then
+        echo -n "Cannot create directory for virtual disks: "
+        echo "${DISK_LOCATION}"
+        return 1
+    fi
+
     local DOMAIN_FILE=${DOMAIN_DIRECTORY}/${NODE}.xml
-    sudo qemu-img create -f qcow2 /var/lib/libvirt/images/${NODE}-0.img 200G
-    sudo qemu-img create -f qcow2 /var/lib/libvirt/images/${NODE}-1.img 200G
+
+    sudo qemu-img create -f qcow2 ${DISK_LOCATION}/${NODE}-0.img 200G
+    sudo qemu-img create -f qcow2 ${DISK_LOCATION}/${NODE}-1.img 200G
     cp ${IDENTITY}.xml ${DOMAIN_FILE}
     sed -i -e "
         s,NAME,${NODE},;
-        s,DISK0,/var/lib/libvirt/images/${NODE}-0.img,;
-        s,DISK1,/var/lib/libvirt/images/${NODE}-1.img,
+        s,DISK0,${DISK_LOCATION}/${NODE}-0.img,;
+        s,DISK1,${DISK_LOCATION}/${NODE}-1.img,
         s,%BR1%,${BRIDGE_INTERFACE}1,
         s,%BR2%,${BRIDGE_INTERFACE}2,
         s,%BR3%,${BRIDGE_INTERFACE}3,
@@ -174,8 +231,21 @@ create_node() {
 # Delete a Node
 destroy_node() {
     local IDENTITY=$1
-    local NODE=$2
+    local INDEX=$2
+    local CONFIGURATION=$3
+    local DISK_LOCATION
+    local NODE
+
+    if [ $IDENTITY == 'worker' ]; then
+        NODE="${CONFIGURATION}-${WORKER}-${INDEX}"
+        DISK_LOCATION="$( get_disk workerlist $INDEX )"
+    elif [ $IDENTITY == 'storage' ]; then
+        NODE="${CONFIGURATION}-${STORAGE}-${INDEX}"
+        DISK_LOCATION="$( get_disk storagelist $INDEX )"
+    fi
+
     local DOMAIN_FILE=$DOMAIN_DIRECTORY/$NODE.xml
+
     if virsh list --all --name | grep ${NODE}; then
         STATUS=$(virsh list --all | grep ${NODE} | awk '{ print $3}')
         if ([ "$STATUS" == "running" ])
@@ -183,8 +253,8 @@ destroy_node() {
             sudo virsh destroy ${NODE}
         fi
         sudo virsh undefine ${NODE}
-        delete_disk /var/lib/libvirt/images/${NODE}-0.img
-        delete_disk /var/lib/libvirt/images/${NODE}-1.img
+        delete_disk ${DISK_LOCATION}/${NODE}-0.img
+        delete_disk ${DISK_LOCATION}/${NODE}-1.img
         [ -e ${DOMAIN_FILE} ] && delete_xml ${DOMAIN_FILE}
     fi
 }

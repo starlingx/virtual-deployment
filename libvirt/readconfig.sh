@@ -1,7 +1,15 @@
 #!/usr/bin/env bash
+#
+# SPDX-License-Identifier: Apache-2.0
+#
+# Copyright (c) 2023 Wind River Systems, Inc.
+#
+
+source set_defaults.sh
 
 GET_CFG="./config.py $1"
 
+export CONFIG_FILE="$1"
 export BRIDGE_INTERFACE="$( ${GET_CFG} bridge_interface )"
 export EXTERNAL_NETWORK="$( ${GET_CFG} ext_network )"
 export EXTERNAL_IP="$( ${GET_CFG} ext_IP )"
@@ -11,3 +19,4 @@ export STORAGE="$( ${GET_CFG} storage )"
 export WORKER_NODES_NUMBER="$( ${GET_CFG} worker_nodes_num )"
 export STORAGE_NODES_NUMBER="$( ${GET_CFG} storage_nodes_num )"
 export DOMAIN_DIRECTORY="$( ${GET_CFG} domain_dir )"
+export DEFAULT_DISK_DIR="$( ${GET_CFG} default_disk )"

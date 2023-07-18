@@ -5,6 +5,16 @@ ext_IP: 10.10.10.1/24
 controller: controller
 worker: worker
 storage: storage
-worker_nodes_num: '1'
-storage_nodes_num: '1'
+worker_nodes_num: 1
+storage_nodes_num: 1
 domain_dir: 'vms'
+default_disk: /var/lib/libvirt/images
+controllerlist:
+  - disk: /var/lib/libvirt/images
+  - disk: /var/lib/libvirt/images
+workerlist:
+  - disk: /var/lib/libvirt/images
+  - disk: /var/lib/libvirt/images
+storagelist:
+  - disk: /var/lib/libvirt/images
+  - disk: /var/lib/libvirt/images

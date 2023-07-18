@@ -1,4 +1,11 @@
 #!/usr/bin/env bash
+#
+# SPDX-License-Identifier: Apache-2.0
+#
+# Copyright (c) 2023 Wind River Systems, Inc.
+#
+
+source set_defaults.sh
 
 usage() {
     echo "$0 [-h]"
@@ -17,10 +24,6 @@ while getopts "i:" o; do
     esac
 done
 shift $((OPTIND-1))
-
-BRIDGE_INTERFACE=${BRIDGE_INTERFACE:-stxbr}
-EXTERNAL_NETWORK=${EXTERNAL_NETWORK:-10.10.10.0/24}
-EXTERNAL_IP=${EXTERNAL_IP:-10.10.10.1/24}
 
 if [[ -r /sys/class/net/${BRIDGE_INTERFACE}1 ]]; then
     echo "${BRIDGE_INTERFACE}1 exists, cowardly refusing to overwrite it, exiting..."

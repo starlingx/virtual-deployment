@@ -4,6 +4,10 @@
 #
 # Copyright (C) 2019 Intel Corporation
 #
+# Copyright (c) 2023 Wind River Systems, Inc.
+#
+
+source set_defaults.sh
 
 SCRIPT_DIR="$(dirname "$(readlink -f "${BASH_SOURCE[0]}" )" )"
 
@@ -28,27 +32,16 @@ if [[ -z ${CONFIGURATION} ]]; then
 fi
 
 configuration_check ${CONFIGURATION}
-
-CONFIGURATION=${CONFIGURATION:-simplex}
-CONTROLLER=${CONTROLLER:-controller}
-DOMAIN_DIRECTORY=${DOMAIN_DIRECTORY:-vms}
-
 destroy_controller ${CONFIGURATION} ${CONTROLLER}
 
 if ([ "$CONFIGURATION" == "controllerstorage" ] || [ "$CONFIGURATION" == "dedicatedstorage" ]); then
-    WORKER=${WORKER:-worker}
-    WORKER_NODES_NUMBER=${WORKER_NODES_NUMBER:-1}
     for ((i=0; i<=$WORKER_NODES_NUMBER; i++)); do
-        WORKER_NODE=${CONFIGURATION}-${WORKER}-${i}
-        destroy_node "worker" $WORKER_NODE
+        destroy_node "worker" ${i} ${CONFIGURATION}
     done
 fi
 
 if ([ "$CONFIGURATION" == "dedicatedstorage" ]); then
-    STORAGE=${STORAGE:-storage}
-    STORAGE_NODES_NUMBER=${STORAGE_NODES_NUMBER:-1}
     for ((i=0; i<=$STORAGE_NODES_NUMBER; i++)); do
-        STORAGE_NODE=${CONFIGURATION}-${STORAGE}-${i}
-        destroy_node "storage" ${STORAGE_NODE}
+        destroy_node "storage" ${i} ${CONFIGURATION}
     done
 fi
