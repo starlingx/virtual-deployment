@@ -1429,7 +1429,8 @@ def stage_enable_kubernetes(ssh_client):
                 'source /etc/profile && '
                 'cp /etc/kubernetes/admin.conf ~/.kube/config && '
                 'helm repo update; helm repo add kubernetes-dashboard https://kubernetes.github.io/dashboard/ && '
-                'helm install kubernetes-dashboard kubernetes-dashboard/kubernetes-dashboard -f dashboard-values.yaml', timeout=60)
+                'helm install kubernetes-dashboard kubernetes-dashboard/kubernetes-dashboard '
+                '-f dashboard-values.yaml --version 6.0.8', timeout=60)
 
     if exitcode == 0:
         LOG.info("###### Creating an admin-user service account with cluster-admin provileges ######")

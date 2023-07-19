@@ -145,7 +145,7 @@ will be configured and used.
 4. Grab the latest ISO (this script was last tested with version 8.0.0):
 
     ```shell
-    wget https://mirror.starlingx.cengn.ca/mirror/starlingx/release/latest_release/debian/monolithic/outputs/iso/starlingx-intel-x86-64-cd.iso \
+    wget https://mirror.starlingx.cengn.ca/mirror/starlingx/release/8.0.0/debian/monolithic/outputs/iso/starlingx-intel-x86-64-cd.iso \
       -O $HOME/Downloads/stx-8.iso
     ```
 
@@ -161,7 +161,7 @@ running it):
     python3 ./install_vbox.py \
       --setup-type AIO-SX \
       --iso-location "$HOME/Downloads/stx-8.iso" \
-      --labname StarlingX --install-mode serial \
+      --labname StarlingX --install-mode graphical \
       --config-files-dir ./config/labSetupFiles/ \
       --ansible-controller-config ./config/ansibleFiles/localhost.yml \
       --kubernetes-config-files ./config/kubeFiles/ \
@@ -174,9 +174,9 @@ running it):
 
 The script takes a while to do all the things (from creating a VM and
 installing an OS in it to configuring StarlingX). Several restarts might
-occur, and you might see a VirtualBox with a prompt. You don't need to type
-anything. While the installation script is running it will take care of
-everything for you.
+occur on the VM, and you might see a VirtualBox window with a prompt.
+You don't need to type anything on the VM while the installation script is
+running.
 
 ## Pybox folder structure
 .
