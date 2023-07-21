@@ -451,16 +451,19 @@ class TestGetHostnames(unittest.TestCase):
         mock_options.labname = "test"
 
         expected = {
-            'test-controller-0': f'controller-{id}',
-            'test-controller-1': f'controller-{id}',
+            'test-controller-0': 'controller-0',
+            'test-controller-1': 'controller-1',
             'test-worker-0': f'worker-{id}',
             'test-worker-1': f'worker-{id}',
             'test-storage-0': 'storage-0',
             'test-storage-1': 'storage-1',
         }
 
-        # Run and Assert
-        self.assertEqual(install_vbox.get_hostnames(), expected)
+        # Run
+        result = install_vbox.get_hostnames()
+
+        # Assert
+        self.assertEqual(result, expected)
 
     @patch.object(install_vbox, 'V_BOX_OPTIONS', create=True)
     def test_get_hostnames_with_ignore(self, mock_options):
@@ -476,14 +479,17 @@ class TestGetHostnames(unittest.TestCase):
 
         ignore = ['test-controller-0', 'test-worker-1']
         expected = {
-            'test-controller-1': f'controller-{id}',
+            'test-controller-1': 'controller-1',
             'test-worker-0': f'worker-{id}',
             'test-storage-0': 'storage-0',
             'test-storage-1': 'storage-1',
         }
 
-        # Run and Assert
-        self.assertEqual(install_vbox.get_hostnames(ignore=ignore), expected)
+        # Run
+        result = install_vbox.get_hostnames(ignore=ignore)
+
+        # Assert
+        self.assertEqual(result, expected)
 
     @patch.object(install_vbox, 'V_BOX_OPTIONS', create=True)
     def test_get_hostnames_with_selected_personalities(self, mock_options):
@@ -499,14 +505,17 @@ class TestGetHostnames(unittest.TestCase):
 
         personalities = ['controller', 'worker']
         expected = {
-            'test-controller-0': f'controller-{id}',
-            'test-controller-1': f'controller-{id}',
+            'test-controller-0': 'controller-0',
+            'test-controller-1': 'controller-1',
             'test-worker-0': f'worker-{id}',
             'test-worker-1': f'worker-{id}',
         }
 
-        # Run and Assert
-        self.assertEqual(install_vbox.get_hostnames(personalities=personalities), expected)
+        # Run
+        result = install_vbox.get_hostnames(personalities=personalities)
+
+        # Assert
+        self.assertEqual(result, expected)
 
 
 class TestGetPersonalities(unittest.TestCase):

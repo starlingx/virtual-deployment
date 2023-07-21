@@ -178,17 +178,9 @@ class OAM:
 class Serial:
     """The `Serial` class contains configurations for the serial ports."""
 
-    if platform in ("win32", "win64"):
-        SERIAL = {
-            "uartbase": "0x3F8",
-            "uartport": "4",
-            "uartmode": "tcpserver",
-            "uartpath": "10000",
-        }
-    else:
-        SERIAL = {
-            "uartbase": "0x3F8",
-            "uartport": "4",
-            "uartmode": "server",
-            "uartpath": "/tmp/",
-        }
+    SERIAL = {
+        "uartbase": "0x3F8",
+        "uartport": "4",
+        "uartmode": "tcpserver",
+        "uartpath": 10000,
+    }

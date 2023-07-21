@@ -163,7 +163,7 @@ running it):
       --iso-location "$HOME/Downloads/stx-8.iso" \
       --labname StarlingX --install-mode graphical \
       --config-files-dir ./config/labSetupFiles/ \
-      --ansible-controller-config ./config/ansibleFiles/localhost.yml \
+      --ansible-controller-config ./config/ansibleFiles/simplex_localhost.yml \
       --kubernetes-config-files ./config/kubeFiles/ \
       --vboxnet-type nat \
       --vboxnet-name NatNetwork \

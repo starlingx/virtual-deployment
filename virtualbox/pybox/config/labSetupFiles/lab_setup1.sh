@@ -8,6 +8,9 @@ VERBOSE_LEVEL=0
 ##For now ceph_storage variable will be set to true but can be changed before executing the script
 CEPH_STORAGE="true"
 
+#Identify setup type
+SETUP_TYPE=$(system show | grep 'system_mode' | awk '{print $4}')
+
 OPENRC=/etc/platform/openrc
 source ${OPENRC}
 
@@ -53,11 +56,31 @@ function log_command {
 
 ## Set OAM interface
 function configure_OAM_interface {
-    #Set OAM_IF variable
-    log_command "OAM_IF=enp0s3"
-    #Associate OAM_IF with Controller-0
-    log_command "system host-if-modify controller-0 $OAM_IF -c platform"
-    log_command "system interface-network-assign controller-0 $OAM_IF oam"
+
+    if [ "$SETUP_TYPE" == "simplex" ]; then
+        #Set OAM_IF variable
+        log_command "OAM_IF=enp0s3"
+        #Associate OAM_IF with Controller-0
+        log_command "system host-if-modify controller-0 $OAM_IF -c platform"
+        log_command "system interface-network-assign controller-0 $OAM_IF oam"
+
+    else
+        #Set Variables
+        log_command "OAM_IF=enp0s3 && MGMT_IF=enp0s8"
+
+        log_command "system host-if-modify controller-0 lo -c none"
+        local IFNET_UUIDS=$(system interface-network-list controller-0 | awk '{if ($6=="lo") print $4;}')
+        for UUID in $IFNET_UUIDS; do
+            log_command "system interface-network-remove ${UUID}"
+        done
+
+        #Associate variables with Controller-0
+        log_command "system host-if-modify controller-0 $OAM_IF -c platform"
+        log_command "system interface-network-assign controller-0 $OAM_IF oam"
+        log_command "system host-if-modify controller-0 $MGMT_IF -c platform"
+        log_command "system interface-network-assign controller-0 $MGMT_IF mgmt"
+        log_command "system interface-network-assign controller-0 $MGMT_IF cluster-host"
+    fi
 
     return 0
 }

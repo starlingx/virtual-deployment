@@ -853,70 +853,22 @@ class AddUartTestCase(unittest.TestCase):
     """
 
     def setUp(self):
-        self.hostname = "test-host"
         self.vm_config = {
             "uartbase": "0x3F8",
             "uartport": "4",
             "uartmode": "file",
-            "uartpath": "/path/to/uart/",
-            "prefix": "test-prefix"
+            "uartpath": "1",
         }
 
-    @patch('vboxmanage.env')
-    @patch('vboxmanage.platform', new='win32')
-    def test_add_uart_windows(self, mock_env):
+    def test_add_uart_windows(self):
         """
-        Test _add_uart method for Windows platform
+        Test _add_uart method
         """
-        mock_env.PORT = 1
 
-        result = vboxmanage._add_uart(self.hostname, self.vm_config)
+        result = vboxmanage._add_uart(self.vm_config)
 
         expected = [
             '--uart1', '0x3F8', '4', '--uartmode1', 'file', '1'
-        ]
-        self.assertCountEqual(result, expected)
-
-    @patch('vboxmanage.platform', new='linux')
-    def test_add_uart_linux_controller(self):
-        """
-        Test _add_uart method for Linux platform with 'controller-0' in hostname
-        """
-        self.hostname = "test-host-controller-0"
-
-        result = vboxmanage._add_uart(self.hostname, self.vm_config)
-
-        expected = [
-            '--uart1', '0x3F8', '4', '--uartmode1', 'file',
-            '/path/to/uart/test-prefix_test-host-controller-0_serial'
-        ]
-        self.assertCountEqual(result, expected)
-
-    @patch('vboxmanage.platform', new='linux')
-    def test_add_uart_linux_no_controller(self):
-        """
-        Test _add_uart method for Linux platform without 'controller-0' in hostname
-        """
-        result = vboxmanage._add_uart(self.hostname, self.vm_config)
-
-        expected = [
-            '--uart1', '0x3F8', '4', '--uartmode1', 'file',
-            '/path/to/uart/test-prefix_test-host'
-        ]
-        self.assertCountEqual(result, expected)
-
-    @patch('vboxmanage.platform', new='linux')
-    def test_add_uart_linux_no_prefix(self):
-        """
-        Test _add_uart method for Linux platform without prefix in vm_config
-        """
-        del self.vm_config["prefix"]
-
-        result = vboxmanage._add_uart(self.hostname, self.vm_config)
-
-        expected = [
-            '--uart1', '0x3F8', '4', '--uartmode1', 'file',
-            '/path/to/uart/test-host'
         ]
         self.assertCountEqual(result, expected)
 
