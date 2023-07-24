@@ -3,9 +3,11 @@
 import sys
 import yaml
 
+
 def print_help():
     print("./config.py <config_file> <key>",
-        file=sys.stderr)
+          file=sys.stderr)
+
 
 def readvalue(config_file, key):
 
@@ -20,6 +22,7 @@ def readvalue(config_file, key):
         print('YAMLError: %s' % e, file=sys.stderr)
     except KeyError as e:
         print('KeyError: %s' % e, file=sys.stderr)
+
 
 if __name__ == "__main__":
     args = sys.argv[1:]

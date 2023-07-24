@@ -7,11 +7,13 @@
         - openstack-tox-linters
         - openstack-tox-pylint
         - tox-unittests
+        - tox-flake8
     gate:
       jobs:
         - openstack-tox-linters
         - openstack-tox-pylint
         - tox-unittests
+        - tox-flake8
 
 - job:
     name: tox-unittests
@@ -19,3 +21,10 @@
     description: Run unit tests
     vars:
       tox_envlist: unittests
+
+- job:
+    name: tox-flake8
+    parent: tox
+    description: Run pep8/flake8
+    vars:
+      tox_envlist: flake8
