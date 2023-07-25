@@ -54,7 +54,7 @@ class TestSendDir(unittest.TestCase):
     """
 
     @patch("serial.LOG.info")
-    @patch('sftp.subprocess.Popen')
+    @patch('sftp.exec_cmd')
     @patch('sftp.getpass.getuser')
     def test_send_dir(self, mock_getuser, mock_popen, mock_log_info):
         """

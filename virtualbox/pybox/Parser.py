@@ -134,11 +134,17 @@ def parse_setup_config(parser: ArgumentParser):
                         default="sysadmin")
     parser.add_argument("--password", help=
                         """
-                        Password.
+                        admin password
                         """,
                         type=validate_password,
                         required=True)
-
+    parser.add_argument("--sysadmin-password", help=
+                        """
+                        sysadmin password
+                        This argument is optional
+                        The default value is the admin password
+                        """,
+                        type=validate_password)
 
 def parse_config_location(parser: ArgumentParser):
     """
@@ -278,6 +284,16 @@ def parse_networking(parser: ArgumentParser):
                         When oam network is configured as 'nat' a port on
                         the vbox host is used for connecting to ssh on
                         controller-1.  No default value is configued. This
+                        is mandatory if --vboxnet-type is 'nat' for non
+                        AIO-SX deployments or if second controller is
+                        installed.
+                        """,
+                        type=str)
+    parser.add_argument("--nat-controller-floating-ssh-port", help=
+                        """
+                        When oam network is configured as 'nat' a port on
+                        the vbox host is used for connecting to ssh on
+                        active controller.  No default value is configued. This
                         is mandatory if --vboxnet-type is 'nat' for non
                         AIO-SX deployments or if second controller is
                         installed.

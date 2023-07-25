@@ -166,12 +166,20 @@ class NICs:
 
 
 class OAM:
-    """The `OAM` class contains an IP address and netmask for the out-of-band
-    management (OAM) network."""
+    """The `OAM` class defines the out-of-band management (OAM) network."""
 
     OAM = {
+        "device": "enp0s3",
         "ip": "10.10.10.254",
         "netmask": "255.255.255.0",
+    }
+
+
+class MGMT:
+    """The `MGMT` class defines the internal management (MGMT) network."""
+
+    MGMT = {
+        "device": "enp0s8",
     }
 
 

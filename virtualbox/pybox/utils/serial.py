@@ -27,24 +27,27 @@ def connect(hostname, port=10000, prefix=""):
 
     if prefix:
         prefix = f"{prefix}_"
+
     socketname = f"/tmp/{prefix}{hostname}"
     if 'controller-0' in hostname:
         socketname += '_serial'
+
     LOG.info("Connecting to %s at %s", hostname, socketname)
-
-    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM, socket.IPPROTO_TCP)
-
     try:
+        sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM, socket.IPPROTO_TCP)
         sock.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1)
         sock.connect(('localhost', port))
-    except: # pylint: disable=bare-except
-        LOG.info("Connection failed")
-        pass  # pylint: disable=unnecessary-pass
-        # disconnect(sock)
-        sock = None
-    # TODO (WEI): double check this # pylint: disable=fixme
-    if sock:
-        sock.setblocking(False)
+
+        # TODO (WEI): double check this # pylint: disable=fixme
+        if sock:
+            sock.setblocking(False)
+
+    except Exception as exc:
+        LOG.info("Failed sock connection")
+        LOG.debug("Error:\n%s\n", repr(exc))
+        if sock:
+            sock.close()
+            sock = None
 
     return sock
 
@@ -85,12 +88,12 @@ def get_output(stream, cmd, prompts=None, timeout=5, log=True, as_lines=True, fl
             trash = stream.poll(1)  # flush input buffers
             if trash:
                 try:
-                    LOG.info("Buffer has bytes before cmd execution: %s",
+                    LOG.debug("Buffer has bytes before cmd execution: %s",
                              trash.decode('utf-8'))
-                except Exception:  # pylint: disable=W0703
-                    pass
-        except streamexpect.ExpectTimeout:
-            pass
+                except Exception as exc:
+                    LOG.debug("Failed decoding buffer\nError: %s\n", repr(exc))
+        except streamexpect.ExpectTimeout as exc:
+            LOG.debug("Failed flushing buffer\nError: %s\n", repr(exc))
 
     # Send command
     stream.sendall(f"{cmd}\n".encode('utf-8'))
@@ -110,8 +113,8 @@ def get_output(stream, cmd, prompts=None, timeout=5, log=True, as_lines=True, fl
         while (end_time - now) >= 0:
             try:
                 incoming = stream.recv(max_read_buffer)
-            except socket.timeout:
-                pass
+            except socket.timeout as exc:
+                LOG.debug("Failed reading buffer\nError: %s\n", repr(exc))
             if incoming:
                 data += incoming
                 if log:
@@ -133,16 +136,19 @@ def get_output(stream, cmd, prompts=None, timeout=5, log=True, as_lines=True, fl
         stream.settimeout(prev_timeout)
 
 
-def expect_bytes(stream, text, timeout=180, fail_ok=False, flush=True):
+def expect_bytes(stream, text, timeout=180, fail_ok=False, flush=True, log=True):
     """
     Wait for user specified text from stream.
     """
 
     time.sleep(1)
-    if timeout < 60:
-        LOG.info("Expecting text within %s seconds: %s\n", timeout, text)
-    else:
-        LOG.info("Expecting text within %s minutes: %s\n", timeout / 60, text)
+
+    if log:
+        if timeout < 60:
+            LOG.info("Expecting text within %s seconds: %s\n", timeout, text)
+        else:
+            LOG.info("Expecting text within %s minutes: %s\n", timeout / 60, text)
+
     try:
         stream.expect_bytes(f"{text}".encode('utf-8'), timeout=timeout)
     except streamexpect.ExpectTimeout:
@@ -153,12 +159,13 @@ def expect_bytes(stream, text, timeout=180, fail_ok=False, flush=True):
         LOG.error("Did not find expected text")
         # disconnect(stream)
         raise
-    except Exception as exception:
-        LOG.info("Connection failed with %s", exception)
+    except Exception as exc:
+        LOG.debug("Failed connection\nError: %s\n", repr(exc))
         raise
 
     stdout.write('\n')
-    LOG.info("Found expected text: %s", text)
+    if log:
+        LOG.debug("Found expected text: %s", text)
 
     time.sleep(1)
     if flush:
@@ -167,21 +174,21 @@ def expect_bytes(stream, text, timeout=180, fail_ok=False, flush=True):
             if incoming:
                 incoming += b'\n'
                 try:
-                    LOG.info(">>> expect_bytes: Buffer has bytes!")
+                    if log:
+                        LOG.debug(">>> expect_bytes: Buffer has bytes!")
                     stdout.write(incoming.decode('utf-8'))  # streamexpect hardcodes it
-                except Exception:  # pylint: disable=W0703
-                    pass
-        except streamexpect.ExpectTimeout:
-            pass
-
+                except Exception as exc:
+                    LOG.debug("Failed decoding buffer\nError: %s\n", repr(exc))
+        except streamexpect.ExpectTimeout as exc:
+            LOG.debug("Failed flushing buffer\nError: %s\n", repr(exc))
     return 0
 
 
 # pylint: disable=inconsistent-return-statements
-def send_bytes(stream, text, fail_ok=False, expect_prompt=True,
-               prompt=None, timeout=180, send=True, flush=True):
+def send_bytes(stream, command, fail_ok=False, expect_prompt=True,
+               prompt=None, timeout=180, send=True, flush=True, log=True):
     """
-    Send user specified text to stream.
+    Send user specified command to stream.
     """
 
     time.sleep(1)
@@ -191,19 +198,20 @@ def send_bytes(stream, text, fail_ok=False, expect_prompt=True,
             if incoming:
                 incoming += b'\n'
                 try:
-                    LOG.info(">>> send_bytes: Buffer has bytes!")
+                    LOG.debug(">>> send_bytes: Buffer has bytes!")
                     stdout.write(incoming.decode('utf-8'))  # streamexpect hardcodes it
-                except Exception:  # pylint: disable=W0703
-                    pass
-        except streamexpect.ExpectTimeout:
-            pass
+                except Exception as exc:
+                    LOG.debug("Failed decoding buffer\nError: %s\n", repr(exc))
+        except streamexpect.ExpectTimeout as exc:
+            LOG.debug("Failed flushing buffer\nError: %s\n", repr(exc))
 
-    LOG.info("Sending text: %s", text)
+    if log:
+        LOG.info("Sending command: %s", command)
     try:
         if send:
-            stream.sendall(f"{text}\n".encode('utf-8'))
+            stream.sendall(f"{command}\n".encode('utf-8'))
         else:
-            stream.sendall(f"{text}".encode('utf-8'))
+            stream.sendall(f"{command}".encode('utf-8'))
         if expect_prompt:
             time.sleep(1)
             if prompt:
@@ -218,11 +226,12 @@ def send_bytes(stream, text, fail_ok=False, expect_prompt=True,
         if fail_ok:
             return -1
 
-        LOG.error("Failed to send text, logging out.")
+        LOG.error("Failed to send command, logging out.")
         stream.sendall("exit".encode('utf-8'))
         raise
-    except Exception as exception:
-        LOG.info("Connection failed with %s.", exception)
+    except Exception as exc:
+        LOG.error("Connection failed")
+        LOG.debug("Failed flushing buffer\nError: %s\n", repr(exc))
         raise
 
     return 0

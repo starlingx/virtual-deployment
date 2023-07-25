@@ -1,7 +1,14 @@
-import unittest
-from unittest.mock import MagicMock, patch, call, ANY
 import install_vbox
+import unittest
+
+from consts.networking import OAM, MGMT
 from dataclasses import dataclass
+from unittest.mock import MagicMock, patch, call, ANY
+
+
+# Network
+OAM_CONFIG = [getattr(OAM, attr) for attr in dir(OAM) if not attr.startswith('__')]
+MGMT_CONFIG = [getattr(MGMT, attr) for attr in dir(MGMT) if not attr.startswith('__')]
 
 
 @dataclass
@@ -148,11 +155,12 @@ class SetupNetworkingTestCase(unittest.TestCase):
             call(self.mock_stream, password=self.mock_password),
             call(self.mock_stream, password=self.mock_password)
         ])
+        oam_if = OAM_CONFIG[0]['device']
         mock_serial.send_bytes.assert_any_call(self.mock_stream,
-                                               f"sudo /sbin/ip addr add {self.mock_ip}/24 dev enp0s3",
+                                               f"sudo /sbin/ip addr add {self.mock_ip}/24 dev {oam_if}",
                                                expect_prompt=False)
         mock_serial.send_bytes.assert_any_call(self.mock_stream,
-                                               "sudo /sbin/ip link set enp0s3 up",
+                                               f"sudo /sbin/ip link set {oam_if} up",
                                                expect_prompt=False)
         mock_serial.send_bytes.assert_any_call(self.mock_stream,
                                                f"sudo route add default gw {self.mock_gateway_ip}",
@@ -203,13 +211,14 @@ class FixNetworkingTestCase(unittest.TestCase):
         install_vbox.fix_networking(self.mock_stream, self.mock_release_r3, self.mock_password)
 
         # Assert
+        oam_if = OAM_CONFIG[0]['device']
         mock_serial.send_bytes.assert_any_call(self.mock_stream,
-                                               "sudo /sbin/ip link set enp0s3 down",
+                                               f"sudo /sbin/ip link set {oam_if} down",
                                                expect_prompt=False)
         mock_host_helper.check_password.assert_called_with(self.mock_stream, password=self.mock_password)
         mock_serial.send_bytes.assert_any_call(
             self.mock_stream,
-            "sudo /sbin/ip link set enp0s3 up",
+            f"sudo /sbin/ip link set {oam_if} up",
             expect_prompt=False)
         mock_host_helper.check_password.assert_called_with(self.mock_stream, password=self.mock_password)
 

@@ -9,5 +9,8 @@ external_oam_gateway_address: 10.10.10.1
 external_oam_floating_address: 10.10.10.3
 
 admin_username: admin
-admin_password: Li69nux*
-ansible_become_pass: <system-password>
+
+# The following password fields are overriden by the Automated Installer.
+# Refer to the README for instructions on how to administrate the StarlingX passwords.
+admin_password: <password>
+ansible_become_pass: <sysadmin-password>

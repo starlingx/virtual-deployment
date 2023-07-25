@@ -27,15 +27,21 @@ from utils.sftp import sftp_send, send_dir
 from helper import vboxmanage
 from helper import install_lab
 from helper import host_helper
+from helper.install_lab import exec_cmd, fault_tolerant
 
 from consts.node import Nodes
-from consts.networking import NICs, OAM, Serial
+from consts.networking import NICs, OAM, MGMT, Serial
 from consts.timeout import HostTimeout
 
 from Parser import handle_args
 
+
 # Global vars
 V_BOX_OPTIONS = None
+
+# Network
+OAM_CONFIG = [getattr(OAM, attr) for attr in dir(OAM) if not attr.startswith('__')]
+MGMT_CONFIG = [getattr(MGMT, attr) for attr in dir(MGMT) if not attr.startswith('__')]
 
 
 def menu_selector(stream, setup_type,
@@ -45,36 +51,40 @@ def menu_selector(stream, setup_type,
     """
 
     # Wait for menu to load (add sleep so we can see what is picked)
-    serial.expect_bytes(stream, "Press")
+    serial.expect_bytes(stream, "Press", log=False)
+    time.sleep(2)
 
     # Pick install type
     if setup_type in [AIO_SX, AIO_DX]:
         LOG.info("Selecting All-in-one Install")
-        serial.send_bytes(stream, "\033[B", expect_prompt=False, send=False)
+        serial.send_bytes(stream, "\033[B", expect_prompt=False, send=False, log=False)
+        time.sleep(2)
         if lowlatency is True:
             LOG.info("Selecting All-in-one (lowlatency) Install")
-            serial.send_bytes(stream, "\033[B", expect_prompt=False, send=False)
+            serial.send_bytes(stream, "\033[B", expect_prompt=False, send=False, log=False)
+            time.sleep(2)
     else:
-        LOG.info("Selecting Controller Install")
-    serial.send_bytes(stream, "\n", expect_prompt=False, send=False)
-    time.sleep(4)
+        LOG.info("Selecting Standard Install")
+    serial.send_bytes(stream, "\n", expect_prompt=False, send=False, log=False)
+    time.sleep(2)
 
     # Serial or Graphical menu (picking Serial by default)
     if install_mode == "graphical":
         LOG.info("Selecting Graphical menu")
-        serial.send_bytes(stream, "\033[B", expect_prompt=False, send=False)
+        serial.send_bytes(stream, "\033[B", expect_prompt=False, send=False, log=False)
+        time.sleep(2)
     else:
         LOG.info("Selecting Serial menu")
-    serial.send_bytes(stream, "\n", expect_prompt=False, send=False)
-    time.sleep(6)
+    serial.send_bytes(stream, "\n", expect_prompt=False, send=False, log=False)
+    time.sleep(2)
 
     # Security profile menu
     if securityprofile == "extended":
         LOG.info("Selecting extended security profile")
-        serial.send_bytes(stream, "\033[B", expect_prompt=False, send=False)
+        serial.send_bytes(stream, "\033[B", expect_prompt=False, send=False, log=False)
+        time.sleep(2)
+    serial.send_bytes(stream, "\n", expect_prompt=False, send=False, log=False)
     time.sleep(2)
-    serial.send_bytes(stream, "\n", expect_prompt=False, send=False)
-    time.sleep(4)
 
 
 def setup_networking(stream, ctrlr0_ip, gateway_ip, password):
@@ -83,7 +93,7 @@ def setup_networking(stream, ctrlr0_ip, gateway_ip, password):
     """
 
     ip_addr = ctrlr0_ip
-    interface = "enp0s3"
+    interface = OAM_CONFIG[0]['device']
     ret = serial.send_bytes(
         stream,
         "/sbin/ip address list",
@@ -113,7 +123,7 @@ def setup_networking(stream, ctrlr0_ip, gateway_ip, password):
 
     if V_BOX_OPTIONS.vboxnet_type == 'hostonly':
         LOG.info("Pinging controller-0 at: %s...", ip_addr)
-        tmout = HostTimeout.NETWORKING_OPERATIONAL
+        tmout = HostTimeout.NORMAL_OP
         while tmout:
             # Ping from machine hosting virtual box to virtual machine
             return_code = subprocess.call(['ping', '-c', '1', ip_addr])
@@ -135,7 +145,7 @@ def fix_networking(stream, release, password):
     if release == "R2":
         interface = "eth0"
     else:
-        interface = "enp0s3"
+        interface = OAM_CONFIG[0]['device']
     LOG.info("Fixing networking ...")
     serial.send_bytes(stream,
                       f"sudo /sbin/ip link set {interface} down",
@@ -210,13 +220,13 @@ def install_controller_0(cont0_stream, menu_select_dict, network_dict):
 
     LOG.info("Completed installation of controller-0.")
     # Change password on initial login
-    time.sleep(20)
+    time.sleep(2)
     host_helper.change_password(
         cont0_stream,
         username=username,
         password=password)
     # Disable user logout
-    time.sleep(10)
+    time.sleep(2)
     host_helper.disable_logout(cont0_stream)
     # Setup basic networking
     time.sleep(1)
@@ -262,8 +272,7 @@ def get_disk_sizes(comma_list):
         val = int(size)
         if val < 0:
             LOG.info("Disk sizes must be a comma separated list of positive integers.")
-            # pylint: disable=E0012, W0719
-            raise Exception("Disk sizes must be a comma separated list of positive integers.")
+            raise ValueError("Disk sizes must be a comma separated list of positive integers.")
     return sizes
 
 
@@ -281,15 +290,20 @@ def create_port_forward(hostname, network, local_port, guest_port, guest_ip):
     Returns:
         None
     """
-    if not vboxmanage.vboxmanage_addportforward(hostname, local_port, guest_ip, guest_port, network):
+    if not vboxmanage.vboxmanage_addportforward(
+            hostname, local_port, guest_ip, guest_port, network
+        ):
         rule_name = vboxmanage.vboxmanage_getrulename(network, local_port)
         if not rule_name:
             LOG.info(
-                "Could not add a port-forwarding rule using port %s, and could not find any rule already using it. Check the Nat Network and/or local port.", local_port)
+                "Could not add a port-forwarding rule using port %s, "
+                "and could not find any rule already using it. "
+                "Check the Nat Network and/or local port.", local_port)
             LOG.info("Aborting!")
             sys.exit(1)
         LOG.info(
-            "Trying to create a port-forwarding rule with port: %s, but it is already in use with rule name: %s",
+            "Trying to create a port-forwarding rule with port: %s, "
+            "but it is already in use with rule name: %s",
             local_port,
             rule_name)
 
@@ -297,7 +311,9 @@ def create_port_forward(hostname, network, local_port, guest_port, guest_ip):
         choice = input().lower()
         if choice == 'y':
             vboxmanage.vboxmanage_deleteportforward(rule_name, network)
-            vboxmanage.vboxmanage_addportforward(hostname, local_port, guest_ip, guest_port, network)
+            vboxmanage.vboxmanage_addportforward(
+                hostname, local_port, guest_ip, guest_port, network
+            )
         else:
             LOG.info("Ignoring the creation of the port-forward rule and continuing installation!")
 
@@ -313,8 +329,6 @@ def create_lab(m_vboxoptions):
                    for attr in dir(Nodes) if not attr.startswith('__')]
     nic_config = [getattr(NICs, attr)
                   for attr in dir(NICs) if not attr.startswith('__')]
-    # oam_config = [getattr(OAM, attr)
-    #              for attr in dir(OAM) if not attr.startswith('__')][0]
     serial_config = [getattr(Serial, attr)
                      for attr in dir(Serial) if not attr.startswith('__')]
 
@@ -440,27 +454,44 @@ def create_lab(m_vboxoptions):
         # Add port forwarding rules for controllers nat interfaces
         if m_vboxoptions.vboxnet_type == 'nat' and 'controller' in node:
             if 'controller-0' in node:
-                local_port = m_vboxoptions.nat_controller0_local_ssh_port
-                ip_addr = m_vboxoptions.controller0_ip
+                create_port_forward(
+                    node,
+                    m_vboxoptions.vboxnet_name,
+                    local_port=m_vboxoptions.nat_controller0_local_ssh_port,
+                    guest_port='22',
+                    guest_ip=m_vboxoptions.controller0_ip
+                )
 
-                # Add port forward rule for StarlingX dashboard visualization at 8080
-                rule_name = m_vboxoptions.labname + "-horizon-dashbord"
-                create_port_forward(rule_name,
-                                    m_vboxoptions.vboxnet_name,
-                                    local_port=m_vboxoptions.horizon_dashboard_port,
-                                    guest_port='8080',
-                                    guest_ip=ip_addr)
+                # Add port forward rule for the floating active controller
+                if V_BOX_OPTIONS.setup_type not in [AIO_SX]:
+                    create_port_forward(
+                        m_vboxoptions.labname + '-controller',
+                        m_vboxoptions.vboxnet_name,
+                        local_port=m_vboxoptions.nat_controller_floating_ssh_port,
+                        guest_port='22',
+                        guest_ip=m_vboxoptions.controller_floating_ip
+                    )
 
+                # Add port forward rule for the StarlingX Dashboard
+                if V_BOX_OPTIONS.setup_type in [AIO_SX]:
+                    ip_addr = m_vboxoptions.controller0_ip
+                else:
+                    ip_addr = m_vboxoptions.controller_floating_ip
+                create_port_forward(
+                    m_vboxoptions.labname + "-horizon-dashbord",
+                    m_vboxoptions.vboxnet_name,
+                    local_port=m_vboxoptions.horizon_dashboard_port,
+                    guest_port='8080',
+                    guest_ip=ip_addr
+                )
             elif 'controller-1' in node:
-                local_port = m_vboxoptions.nat_controller1_local_ssh_port
-                ip_addr = m_vboxoptions.controller1_ip
-            create_port_forward(
-                node,
-                m_vboxoptions.vboxnet_name,
-                local_port=local_port,
-                guest_port='22',
-                guest_ip=ip_addr
-            )
+                create_port_forward(
+                    node,
+                    m_vboxoptions.vboxnet_name,
+                    local_port=m_vboxoptions.nat_controller1_local_ssh_port,
+                    guest_port='22',
+                    guest_ip=m_vboxoptions.controller1_ip
+                )
 
     ctrlr0 = m_vboxoptions.labname + '-controller-0'
     vboxmanage.vboxmanage_storagectl(
@@ -503,7 +534,8 @@ def override_ansible_become_pass():
         sys.exit(1)
 
     # modify the password with the one passed on the python call
-    loaded['ansible_become_pass'] = V_BOX_OPTIONS.password
+    loaded['admin_password'] = V_BOX_OPTIONS.password
+    loaded['ansible_become_pass'] = V_BOX_OPTIONS.sysadmin_password
 
     #Save it again
     try:
@@ -640,31 +672,32 @@ def create_host_bulk_add():
     return host_xml
 
 
-# serial_prompt_configured = False
-
-
-def wait_for_hosts(ssh_client, hostnames, status,
-                   timeout=HostTimeout.HOST_INSTALL, interval=30):
+def wait_for_hosts(
+        ssh_client, hostnames, status,
+        timeout=HostTimeout.HOST_INSTALL, interval=60):
     """
     Wait for a given interval for the host(s) to reach the expected
     status.
     """
 
+    LOG.info("Waiting for hosts %s to be in status %s", hostnames, status)
     start_time = time.time()
     while hostnames:
-        LOG.info("Hosts not %s: %s", status, hostnames)
         if (time.time() - start_time) > HostTimeout.HOST_INSTALL:
             LOG.info("VMs not booted in %s, aborting: %s", timeout, hostnames)
-            raise Exception(f"VMs failed to go {status}!")  # pylint: disable=E0012, W0719
+            raise TimeoutError(f"VMs failed to go {status}!")
         # Get host list
         host_statuses, _, _ = run_ssh_cmd(
-            ssh_client, 'source /etc/platform/openrc; system host-list', timeout=30)
+            ssh_client, 'source /etc/platform/openrc; system host-list',
+            timeout=HostTimeout.NORMAL_OP
+        )
         host_statuses = host_statuses[1:-1]
         for host_status in host_statuses:
             for host in hostnames:
                 if host in host_status and status in host_status:
                     hostnames.remove(host)
         if hostnames:
+            LOG.info("Hosts not %s: %s", status, hostnames)
             LOG.info("Waiting %s sec before re-checking host status.", interval)
             time.sleep(interval)
 
@@ -675,8 +708,9 @@ CONSOLE_ROOT_MODE = 'root'
 SERIAL_CONSOLE_MODE = CONSOLE_UNKNOWN_MODE
 
 
-def run_ssh_cmd(ssh_client, cmd, timeout=5,
-                log_output=True, mode=CONSOLE_USER_MODE):
+def run_ssh_cmd(
+        ssh_client, cmd, timeout=5,
+        log_output=True, mode=CONSOLE_USER_MODE):
     """
     Execute an arbitrary command on a target.
     """
@@ -684,7 +718,7 @@ def run_ssh_cmd(ssh_client, cmd, timeout=5,
     if mode == CONSOLE_ROOT_MODE:
         LOG.info(">>>>>")
         cmd = f"sudo {cmd}"
-    LOG.info("#### Running command over ssh: '%s'", cmd)
+    LOG.info("#### Executing remote command:\n$ %s\n", cmd)
     stdin, stdout, stderr = ssh_client.exec_command(cmd, timeout, get_pty=True)
     if mode == CONSOLE_ROOT_MODE:
         stdin.write(f'{V_BOX_OPTIONS.password}\n')
@@ -700,11 +734,43 @@ def run_ssh_cmd(ssh_client, cmd, timeout=5,
     if log_output and stderr_lines:
         LOG.info("stderr:|\n%s", "".join(stderr_lines))
     return_code = stdout.channel.recv_exit_status()
-    LOG.info("Return code: %s", return_code)
+    LOG.info("Return code: %s\n", return_code)
     if mode == CONSOLE_ROOT_MODE:
         # Cut sudo's password echo and "Password:" string from output
         stdout_lines = stdout_lines[2:]
     return stdout_lines, stderr_lines, return_code
+
+
+def run_ssh_cmd_list(                               # pylint: disable=too-many-arguments
+        ssh_client, cmd_list, timeout=5,
+        log_output=True, mode=CONSOLE_USER_MODE, scale=1):
+    """
+    Execute a list of commands on the StarlingX VM in a fault-tolerant fashion.
+    Refer to the fault_tolerant decorator for more details.
+    """
+
+    for cmd in cmd_list:
+
+        if ('system ' in cmd) or ('dcmanager ' in cmd):
+            cmd = 'source /etc/platform/openrc; ' + cmd
+
+        @fault_tolerant(scale=scale)
+        def run_ssh_cmd_ft(*args, **kwargs):        # pylint: disable=unused-argument
+
+            _, _, return_code = run_ssh_cmd(
+                ssh_client,
+                cmd,                                # pylint: disable=cell-var-from-loop
+                timeout=timeout,
+                log_output=log_output,
+                mode=mode
+            )
+            return return_code
+
+
+        run_ssh_cmd_ft(**{'cmd': cmd})
+
+        # Give 1s before running the next command on the list
+        time.sleep(1)
 
 
 def set_serial_prompt_mode(stream, mode):
@@ -729,14 +795,16 @@ def set_serial_prompt_mode(stream, mode):
             if serial.expect_bytes(stream, "ogin:", fail_ok=True, timeout=4):
                 LOG.info("Expected login prompt, connect to console" \
                          "stop any running processes and log out.")
-                raise Exception("Failure getting login prompt on serial console!")  # pylint: disable=E0012, W0719
+                raise RuntimeError("Failure getting login prompt on serial console!")
         serial.send_bytes(
             stream,
             V_BOX_OPTIONS.username,
             prompt="assword:",
             timeout=30)
-        if serial.send_bytes(stream, V_BOX_OPTIONS.password, prompt="~$", fail_ok=True, timeout=30):
-            raise Exception("Login failure, invalid password?")  # pylint: disable=E0012, W0719
+        if serial.send_bytes(
+                stream, V_BOX_OPTIONS.password, prompt="~$", fail_ok=True, timeout=30
+            ):
+            raise ValueError("Login failure, invalid password?")
         if mode == CONSOLE_USER_MODE:
             serial.send_bytes(stream, "source /etc/platform/openrc\n",
                               timeout=30, prompt='keystone')
@@ -768,8 +836,8 @@ def serial_prompt_mode(mode):
     function: A decorator function that sets the serial console login prompt to the specified mode.
     """
 
-    def real_decorator(func):
-        def func_wrapper(*args, **kwargs):
+    def serial_prompt_decorator(func):
+        def serial_prompt_wrapper(*args, **kwargs):
             try:
                 set_serial_prompt_mode(kwargs['stream'], mode)
             except:  # pylint: disable=bare-except
@@ -777,9 +845,9 @@ def serial_prompt_mode(mode):
                 set_serial_prompt_mode(kwargs['stream'], mode)
             return func(*args, **kwargs)
 
-        return func_wrapper
+        return serial_prompt_wrapper
 
-    return real_decorator
+    return serial_prompt_decorator
 
 
 def _connect_to_serial(virtual_machine=None):
@@ -802,7 +870,7 @@ def connect_to_serial(func):
     calls the decorated function, and then disconnects from the serial console.
     """
 
-    def func_wrapper(*args, **kwargs):
+    def connect_to_serial_wrapper(*args, **kwargs):
         sock = None
         try:
             sock, kwargs['stream'] = _connect_to_serial()
@@ -810,13 +878,17 @@ def connect_to_serial(func):
         finally:
             serial.disconnect(sock)
 
-    return func_wrapper
+    return connect_to_serial_wrapper
 
 
-def _connect_to_ssh(my_stage=1):
+def _connect_to_ssh(node='floating'):
     # Get ip and port for ssh on floating ip
 
-    ip_addr, port = get_ssh_ip_and_port(my_stage=my_stage)
+    ip_addr, port = get_ssh_ip_and_port(node)
+
+    LOG.info("Testing VM port")
+    cmd = f'nc -vz localhost {port}'
+    exec_cmd(cmd)
 
     # Remove ssh key
     # For hostonly adapter we remove port 22 of controller ip
@@ -827,48 +899,93 @@ def _connect_to_ssh(my_stage=1):
         keygen_arg = f"[127.0.0.1]:{port}"
     else:
         keygen_arg = ip_addr
-    cmd = f'ssh-keygen -f "/home/{getpass.getuser()}/.ssh/known_hosts" -R {keygen_arg}'
-    LOG.info("CMD: %s", cmd)
-    with subprocess.Popen(cmd, shell=True, stdout=subprocess.PIPE) as process:
-        for line in iter(process.stdout.readline, b''):
-            LOG.info("%s", line.decode("utf-8").strip())
-        process.wait()
+    cmd = f'ssh-keygen -f "/home/{getpass.getuser()}/.ssh/known_hosts" -R {keygen_arg} 2>/dev/null'
+    exec_cmd(cmd)
 
     # Connect to ssh
     ssh = paramiko.SSHClient()
     ssh.load_system_host_keys()
     ssh.set_missing_host_key_policy(paramiko.AutoAddPolicy())
 
-    ssh.connect(ip_addr, port=port, username=V_BOX_OPTIONS.username,
-                password=V_BOX_OPTIONS.password, look_for_keys=False, allow_agent=False)
+    attempt = 1
+    reattempt_delay = HostTimeout.REATTEMPT_DELAY
+    max_attempts = len(reattempt_delay)
+    try:
+        while True:
+            ssh.connect(
+                ip_addr,
+                port=port,
+                username=V_BOX_OPTIONS.username,
+                password=V_BOX_OPTIONS.password,
+                look_for_keys=False,
+                allow_agent=False,
+                timeout=HostTimeout.NORMAL_OP,
+                auth_timeout=HostTimeout.NORMAL_OP,
+            )
+            break
+    except paramiko.AuthenticationException as exc:
+        if attempt < max_attempts:
+            LOG.warning(
+                "#### Failed SSH Authentication [attempt: %s/%s]",
+                attempt, max_attempts
+            )
+            LOG.info(
+                "Trying again after %s ... ",
+                kpi.get_formated_time(reattempt_delay[attempt])
+            )
+            time.sleep(reattempt_delay[attempt])
+            attempt = attempt + 1
+        else:
+            LOG.error(
+                "#### Failed SSH Authentication [attempt: %s/%s]\nError: %s",
+                attempt, max_attempts, repr(exc)
+            )
+            raise
+
+    except Exception as exc:
+        LOG.error("#### Failed SSH connection\nError: %s", repr(exc))
+        raise
+
     return ssh
 
 
-def connect_to_ssh(func):
+def connect_to_ssh(node='floating'):
     """
-    Decorator function to establish a SSH connection before executing the function
-    and close the connection afterwards.
-
+    Provides the node argument to the Connect-to-SSH decorator.
     Args:
-    - func: The function to be decorated.
-
+    - node: target IP to connect: controller-0, controller-1, or floating IP
     Returns:
-    - The decorated function that has a SSH connection established before executing the function.
+    - Connect-to-SSH decorator
     """
 
-    def func_wrapper(*args, **kwargs):
-        try:
-            if 'm_stage' in kwargs and 'm_stage' is not None:
-                m_stage = kwargs['m_stage']
-                ssh = _connect_to_ssh(m_stage)
-            else:
-                ssh = _connect_to_ssh()
-            kwargs['ssh_client'] = ssh
-            return func(*args, **kwargs)
-        finally:
-            ssh.close()
+    def connect_to_ssh_decorator(func):
+        """
+        Decorator to establish a SSH connection
+        Args:
+        - func: The function to be decorated.
+        Returns:
+        - Connect-to-SSH wrapper
+        """
 
-    return func_wrapper
+        def connect_to_ssh_wrapper(*args, **kwargs):
+            """
+            Establishs a SSH connection before executing the decorated function
+            Provides the ssh_client argument to the decorated function
+
+            Returns: return code of decorated function
+            """
+
+            try:
+                ssh = _connect_to_ssh(node)
+                kwargs['ssh_client'] = ssh
+                return func(*args, **kwargs)
+            finally:
+                if ssh:
+                    ssh.close()
+
+        return connect_to_ssh_wrapper
+
+    return connect_to_ssh_decorator
 
 
 def stage_test_success():
@@ -880,13 +997,13 @@ def stage_test_success():
 def stage_test_fail():
     """
     Prints a log message indicating the execution of a test stage and raises an exception.
-    
+
     Raises:
-        - Exception: Always raises an exception.
+    - Exception: Always raises an exception.
     """
 
     LOG.info("Executing stage_test_success")
-    raise Exception("exception as of stage_test_fail")  # pylint: disable=E0012, W0719
+    raise RuntimeError("exception as of stage_test_fail")
 
 
 def stage_create_lab():
@@ -897,7 +1014,6 @@ def stage_create_lab():
 
     delete_lab(V_BOX_OPTIONS.labname, V_BOX_OPTIONS.force_delete_lab)
     create_lab(V_BOX_OPTIONS)
-    # time.sleep(2)
 
 
 def stage_install_controller0():
@@ -940,7 +1056,6 @@ def stage_install_controller0():
         }
     )
     serial.disconnect(sock)
-    time.sleep(5)
 
 
 @connect_to_serial
@@ -985,6 +1100,7 @@ def stage_config_controller(stream):  # pylint: disable=too-many-locals
     install_lab.config_controller(stream, V_BOX_OPTIONS.password)
 
     # Wait for services to stabilize
+    LOG.info("Waiting 120s for services to stabilize.")
     time.sleep(120)
 
     if V_BOX_OPTIONS.setup_type == AIO_SX:
@@ -992,7 +1108,7 @@ def stage_config_controller(stream):  # pylint: disable=too-many-locals
         install_lab.update_platform_cpus(stream, 'controller-0')
 
 
-def get_ssh_ip_and_port(node="", my_stage=1):
+def get_ssh_ip_and_port(node='floating'):
     """
     This function returns the IP address and port of the specified node to use for
     an SSH connection.
@@ -1000,8 +1116,6 @@ def get_ssh_ip_and_port(node="", my_stage=1):
     Args:
         node (str, optional): The node to get the IP address and port for.
         Valid values are "floating" (default), "controller-0", and "controller-1".
-        my_stage (int, optional): The stage of lab_setup. When an installation is 
-        already started, use this value to determine which node to connect.
 
     Returns:
         tuple: A tuple containing the IP address and port of the specified node.
@@ -1010,37 +1124,33 @@ def get_ssh_ip_and_port(node="", my_stage=1):
         Exception: If an undefined node is specified.
     """
 
-    if my_stage in (1, 2):
-        node = 'controller-0'
-    else:
-        node = 'controller-1'
-
     if V_BOX_OPTIONS.vboxnet_type == 'nat':
         ip_addr = '127.0.0.1'
-        if node == 'controller-0':
+        if node == 'floating':
+            if V_BOX_OPTIONS.setup_type in [AIO_SX]:
+                port = V_BOX_OPTIONS.nat_controller0_local_ssh_port
+            else:
+                port = V_BOX_OPTIONS.nat_controller_floating_ssh_port
+        elif node == 'controller-0':
             port = V_BOX_OPTIONS.nat_controller0_local_ssh_port
         elif node == 'controller-1':
             port = V_BOX_OPTIONS.nat_controller1_local_ssh_port
         else:
-            raise Exception(f"Undefined node '{node}'")  # pylint: disable=E0012, W0719
+            raise ValueError(f"Undefined node '{node}'")
     else:
         if node == 'floating':
-            if V_BOX_OPTIONS.setup_type != 'AIO-SX':
-                ip_addr = V_BOX_OPTIONS.controller_floating_ip
-            else:
+            if V_BOX_OPTIONS.setup_type in [AIO_SX]:
                 ip_addr = V_BOX_OPTIONS.controller0_ip
+            else:
+                ip_addr = V_BOX_OPTIONS.controller_floating_ip
         elif node == 'controller-0':
             ip_addr = V_BOX_OPTIONS.controller0_ip
         elif node == 'controller-1':
             ip_addr = V_BOX_OPTIONS.controller1_ip
         else:
-            raise Exception(f"Undefined node '{node}'")  # pylint: disable=E0012, W0719
+            raise ValueError(f"Undefined node '{node}'")
         port = 22
     return ip_addr, port
-
-
-# @connect_to_serial
-# @serial_prompt_mode(CONSOLE_USER_MODE)
 
 
 def stage_rsync_config():
@@ -1114,55 +1224,117 @@ def _run_lab_setup_serial(stream):
                       timeout=3, prompt='Return code: [0]')
 
 
-@connect_to_ssh
-def _run_lab_setup(m_stage, ssh_client):
+@connect_to_ssh()
+def _run_lab_setup(ssh_client):
     conf_str = ""
     for cfg_file in V_BOX_OPTIONS.lab_setup_conf:
         conf_str = conf_str + f" -f {cfg_file}"
 
-    command = f'source /etc/platform/openrc; export ' \
-              f'PATH="$PATH:/usr/local/bin"; export PATH="$PATH:/usr/bin"; ' \
-              f'export PATH="$PATH:/usr/local/sbin"; export ' \
-              f'PATH="$PATH:/usr/sbin"; sh lab_setup{m_stage}.sh'
+    command = 'source /etc/platform/openrc; ' \
+              'export PATH="$PATH:/usr/local/bin"; ' \
+              'export PATH="$PATH:/usr/bin"; ' \
+              'export PATH="$PATH:/usr/local/sbin"; ' \
+              'export PATH="$PATH:/usr/sbin"; ' \
+              'sh lab_setup.sh'
 
     _, _, exitcode = run_ssh_cmd(ssh_client, command, timeout=HostTimeout.LAB_INSTALL)
 
     if exitcode != 0:
         msg = f"Lab setup failed, expecting exit code of 0 but got {exitcode}."
         LOG.info(msg)
-        raise Exception(msg)  # pylint: disable=E0012, W0719
+        raise RuntimeError(msg)
 
 
-def stage_lab_setup1():
-    """Calls _run_lab_setup with ssh_client 1"""
+def stage_lab_setup():
+    """Calls _run_lab_setup with ssh_client"""
 
-    _run_lab_setup(m_stage=1)  # pylint: disable=no-value-for-parameter
-
-def stage_lab_setup2():
-    """Calls _run_lab_setup with ssh_client 2"""
-
-    _run_lab_setup(m_stage=2)  # pylint: disable=no-value-for-parameter
+    _run_lab_setup()  # pylint: disable=no-value-for-parameter
 
 
-def stage_lab_setup3():
-    """Calls _run_lab_setup with ssh_client 3"""
+@connect_to_ssh('controller-0')
+def stage_setup_controller_0(ssh_client):
+    """Provision controller-0 networking and OSD storage"""
 
-    _run_lab_setup(3)  # pylint: disable=no-value-for-parameter
+    try:
+        # The CLI commands below are executed on controller-0
+        LOG.info("#### Display system info")
+        commands = [
+            r'source /etc/platform/openrc;',
+            r'system show;',
+        ]
+        run_ssh_cmd_list(
+            ssh_client,
+            commands,
+            timeout=HostTimeout.NORMAL_OP
+        )
+
+        LOG.info("#### Configure OAM and MGMT networks")
+        if V_BOX_OPTIONS.setup_type in [AIO_SX]:
+            oam_if = OAM_CONFIG[0]['device']
+            commands = [
+                f'system host-if-modify controller-0 {oam_if} -c platform;',
+                f'system interface-network-assign controller-0 {oam_if} oam;',
+            ]
+        else:
+            oam_if = OAM_CONFIG[0]['device']
+            mgmt_if = MGMT_CONFIG[0]['device']
+            commands = [
+                f'system host-if-modify controller-0 {oam_if} -c platform;',
+                f'system interface-network-assign controller-0 {oam_if} oam;',
+                r'system host-if-modify controller-0 lo -c none;',
+                r'IFNET_UUIDS=$('
+                r'  system interface-network-list controller-0 '
+                r"""    | awk '{if ($6=="lo") print $4;}');"""
+                r'for UUID in ${IFNET_UUIDS}; do '
+                r'  system interface-network-remove ${UUID};'
+                r'done;',
+                f'system host-if-modify controller-0 {mgmt_if} -c platform;',
+                f'system interface-network-assign controller-0 {mgmt_if} mgmt;',
+                f'system interface-network-assign controller-0 {mgmt_if} cluster-host;',
+            ]
+        run_ssh_cmd_list(
+            ssh_client,
+            commands,
+            timeout=HostTimeout.NORMAL_OP
+        )
+
+        LOG.info("#### Provision Ceph OSD")
+        if V_BOX_OPTIONS.setup_type in [AIO_SX, AIO_DX]:
+            commands = [
+                r'system storage-backend-add ceph --confirmed;',
+                r'system host-disk-list controller-0;',
+                r'system host-disk-list controller-0 '
+                r"  | awk '/\/dev\/sdb/{print $2}' "
+                r'  | xargs -i system host-stor-add controller-0 {};',
+                r'system host-stor-list controller-0;',
+            ]
+        elif V_BOX_OPTIONS.setup_type in [STANDARD, STORAGE]:
+            commands = [
+                r'system storage-backend-add ceph --confirmed;',
+            ]
+        run_ssh_cmd_list(
+            ssh_client,
+            commands,
+            timeout=HostTimeout.NORMAL_OP
+        )
+
+        LOG.info("#### Configure platform memory allocation")
+        if V_BOX_OPTIONS.setup_type in [AIO_SX, AIO_DX]:
+            commands = [
+                r'system host-memory-show controller-0 0;',
+                r'system host-memory-modify controller-0 0 -m 11200;',
+            ]
+        run_ssh_cmd_list(
+            ssh_client,
+            commands,
+            timeout=HostTimeout.NORMAL_OP
+        )
+    except:
+        LOG.error("Failed stage: %s", STG_SETUP_CONTROLLER_0)
+        raise
 
 
-def stage_lab_setup4():
-    """Calls _run_lab_setup with ssh_client 4"""
-
-    _run_lab_setup(4)  # pylint: disable=no-value-for-parameter
-
-
-def stage_lab_setup5():
-    """Calls _run_lab_setup with ssh_client 5"""
-
-    _run_lab_setup(5)  # pylint: disable=no-value-for-parameter
-
-
-@connect_to_ssh
+@connect_to_ssh('controller-0')
 @connect_to_serial
 def stage_unlock_controller0(stream, ssh_client):
     """
@@ -1171,7 +1343,7 @@ def stage_unlock_controller0(stream, ssh_client):
     Args:
         - stream (obj): Serial stream to send and receive data
         - ssh_client (obj): SSH client connection to execute remote commands
-    
+
     Returns:
         None.
     """
@@ -1224,7 +1396,7 @@ def stage_unlock_controller0_serial(stream):
     SERIAL_CONSOLE_MODE = CONSOLE_UNKNOWN_MODE  # After reboot we are not logged in.
 
 
-@connect_to_ssh
+@connect_to_ssh()
 def stage_install_nodes(ssh_client):
     """
     Install nodes in the environment using SSH.
@@ -1237,62 +1409,134 @@ def stage_install_nodes(ssh_client):
         None.
     """
 
-    # Create and transfer host_bulk_add.xml to ctrl-0
-    host_xml = create_host_bulk_add()
+    try:
+        # Create and transfer host_bulk_add.xml to ctrl-0
+        host_xml = create_host_bulk_add()
 
-    LOG.info("host_bulk_add.xml content:\n%s", host_xml)
+        LOG.info("host_bulk_add.xml content:\n%s", host_xml)
 
-    # Send file to controller
-    destination = "/home/" + V_BOX_OPTIONS.username + "/host_bulk_add.xml"
-    with tempfile.NamedTemporaryFile() as file:
-        file.write(host_xml.encode('utf-8'))
-        file.flush()
-        # Connection to NAT interfaces is local
-        if V_BOX_OPTIONS.vboxnet_type == 'nat':
-            ip_addr = '127.0.0.1'
-            port = V_BOX_OPTIONS.nat_controller0_local_ssh_port
-        else:
-            ip_addr = V_BOX_OPTIONS.controller0_ip
-            port = 22
-        sftp_send(
-            file.name,
-            destination,
-            {
-                "remote_host": ip_addr,
-                "remote_port": port,
-                "username": V_BOX_OPTIONS.username,
-                "password": V_BOX_OPTIONS.password
-            }
+        # Send file to controller
+        destination = "/home/" + V_BOX_OPTIONS.username + "/host_bulk_add.xml"
+        with tempfile.NamedTemporaryFile() as file:
+            file.write(host_xml.encode('utf-8'))
+            file.flush()
+            # Connection to NAT interfaces is local
+            if V_BOX_OPTIONS.vboxnet_type == 'nat':
+                ip_addr = '127.0.0.1'
+                port = V_BOX_OPTIONS.nat_controller0_local_ssh_port
+            else:
+                ip_addr = V_BOX_OPTIONS.controller0_ip
+                port = 22
+            sftp_send(
+                file.name,
+                destination,
+                {
+                    "remote_host": ip_addr,
+                    "remote_port": port,
+                    "username": V_BOX_OPTIONS.username,
+                    "password": V_BOX_OPTIONS.password
+                }
+            )
+
+        LOG.info("Waiting for controller-0 to be available")
+        wait_for_hosts(ssh_client, ['controller-0'], 'available')
+
+        commands = [
+            r'source /etc/platform/openrc;',
+            f'system host-bulk-add {destination};',
+        ]
+        run_ssh_cmd_list(
+            ssh_client,
+            commands,
+            timeout=HostTimeout.NORMAL_OP
         )
-    # Apply host-bulk-add
-    _, _, exitcode = run_ssh_cmd(ssh_client,
-                                 f'source /etc/platform/openrc; system host-bulk-add {destination}',
-                                 timeout=60)
-    if exitcode != 0:
-        msg = "Host bulk add failed, expecting exit code of 0 but got %s", exitcode
-        LOG.info(msg)
-        raise Exception(msg)  # pylint: disable=E0012, W0719
 
-    # Start hosts one by one, wait 10s between each start
-    vms = vboxmanage.get_all_vms(V_BOX_OPTIONS.labname, option="vms")
-    runningvms = vboxmanage.get_all_vms(
-        V_BOX_OPTIONS.labname,
-        option="runningvms")
-    powered_off = list(set(vms) - set(runningvms))
-    LOG.info("#### Powered off VMs: %s", powered_off)
-    for virtual_machine in powered_off:
-        LOG.info("#### Powering on VM: %s", virtual_machine)
-        vboxmanage.vboxmanage_startvm(virtual_machine, V_BOX_OPTIONS.headless, force=True)
-        LOG.info("Give VM 180s to boot.")
-        time.sleep(180)
+        # Start hosts one by one, wait 5s between each start
+        vms = vboxmanage.get_all_vms(V_BOX_OPTIONS.labname, option="vms")
+        runningvms = vboxmanage.get_all_vms(
+            V_BOX_OPTIONS.labname,
+            option="runningvms")
+        powered_off = list(set(vms) - set(runningvms))
+        LOG.info("#### Powered off VMs: %s", powered_off)
+        for virtual_machine in powered_off:
+            LOG.info("#### Powering on VM: %s", virtual_machine)
+            vboxmanage.vboxmanage_startvm(virtual_machine, V_BOX_OPTIONS.headless, force=True)
+            time.sleep(5)
 
-    ctrl0 = V_BOX_OPTIONS.labname + "-controller-0"
-    hostnames = list(get_hostnames(ignore=[ctrl0]).values())
+        LOG.info("Give VMs 5min to boot and install host personality")
+        time.sleep(5*60)
 
-    wait_for_hosts(ssh_client, hostnames, 'online')
+        ctrl0 = V_BOX_OPTIONS.labname + "-controller-0"
+        hostnames = list(get_hostnames(ignore=[ctrl0]).values())
+        wait_for_hosts(ssh_client, hostnames, 'online')
+
+    except:
+        LOG.error("Failed stage: %s", STG_INSTALL_NODES)
+        raise
 
 
-@connect_to_ssh
+@connect_to_ssh()
+def stage_setup_controller_1(ssh_client):
+    """Provision controller-1 networking and OSD storage"""
+
+    try:
+        # The CLI commands below are executed on the active controller
+        LOG.info("#### Display system info")
+        commands = [
+            r'source /etc/platform/openrc;',
+            r'system show;',
+        ]
+        run_ssh_cmd_list(
+            ssh_client,
+            commands,
+            timeout=HostTimeout.NORMAL_OP
+        )
+
+        LOG.info("#### Configure OAM and MGMT networks")
+        oam_if = OAM_CONFIG[0]['device']
+        commands = [
+            f'system host-if-modify controller-1 {oam_if} -c platform;',
+            f'system interface-network-assign controller-1 {oam_if} oam;',
+            r'system interface-network-assign controller-1 mgmt0 cluster-host;',
+        ]
+        run_ssh_cmd_list(
+            ssh_client,
+            commands,
+            timeout=HostTimeout.NORMAL_OP
+        )
+
+        if V_BOX_OPTIONS.setup_type in [AIO_SX, AIO_DX]:
+            LOG.info("#### Provision Ceph OSD")
+            commands = [
+                r'system storage-backend-list;',
+                r'system host-disk-list controller-1;',
+                r'system host-disk-list controller-1 '
+                r"  | awk '/\/dev\/sdb/{print $2}' "
+                r'  | xargs -i system host-stor-add controller-1 {};',
+                r'system host-stor-list controller-1;',
+            ]
+            run_ssh_cmd_list(
+                ssh_client,
+                commands,
+                timeout=HostTimeout.NORMAL_OP
+            )
+        LOG.info("#### Configure platform memory allocation")
+        if V_BOX_OPTIONS.setup_type in [AIO_SX, AIO_DX]:
+            commands = [
+                r'system host-memory-show controller-1 0;',
+                r'system host-memory-modify controller-1 0 -m 11200;',
+            ]
+        run_ssh_cmd_list(
+            ssh_client,
+            commands,
+            timeout=HostTimeout.NORMAL_OP
+        )
+    except:
+        LOG.error("Failed stage: %s", STG_SETUP_CONTROLLER_1)
+        raise
+
+
+@connect_to_ssh()
 def stage_unlock_controller1(ssh_client):
     """
     Unlock controller-1 host via SSH.
@@ -1316,15 +1560,37 @@ def stage_unlock_controller1(ssh_client):
                 'source /etc/platform/openrc; system host-unlock controller-1',
                 timeout=60)
 
-    LOG.info("#### waiting for controller-1 to be available.")
-    time.sleep(120)
-    wait_for_hosts(ssh_client, ['controller-1'], 'available')
+    LOG.info("#### waiting for controller-1 to be enabled")
+    wait_for_hosts(ssh_client, ['controller-1'], 'enabled')
 
 
-@connect_to_ssh
+@connect_to_ssh()
+def stage_setup_storages(ssh_client):
+    """Provision dedicated storage nodes"""
+
+    try:
+        storages = list(get_hostnames(personalities=['storage']).values())
+
+        # Add storages setup here
+        LOG.info("#### Provision dedicated storage nodes")
+        for storage in storages:
+            commands = [
+                f'echo "TODO {storage}";',
+            ]
+            run_ssh_cmd_list(
+                ssh_client,
+                commands,
+                timeout=HostTimeout.NORMAL_OP
+            )
+    except:
+        LOG.error("Failed stage: %s", STG_SETUP_STORAGES)
+        raise
+
+
+@connect_to_ssh()
 def stage_unlock_storages(ssh_client):
     """
-    Unlock storage nodes via SSH.
+    Unlock all storage nodes, wait for them to be enabled
 
     Args:
         - ssh_client (paramiko SSH client object): The SSH client to use for
@@ -1334,7 +1600,6 @@ def stage_unlock_storages(ssh_client):
         None.
     """
 
-    # Unlock storage nodes, wait for them to be 'available'
     storages = list(get_hostnames(personalities=['storage']).values())
 
     for storage in storages:
@@ -1344,14 +1609,37 @@ def stage_unlock_storages(ssh_client):
         LOG.info("Waiting 15s before next unlock")
         time.sleep(15)
 
-    LOG.info("#### Waiting for all hosts to be available.")
-    wait_for_hosts(ssh_client, storages, 'available')
+    LOG.info("#### Waiting for all storage nodes to be enabled")
+    wait_for_hosts(ssh_client, storages, 'enabled')
 
 
-@connect_to_ssh
+@connect_to_ssh()
+def stage_setup_workers(ssh_client):
+    """Provision worker nodes"""
+
+    try:
+        workers = list(get_hostnames(personalities=['worker']).values())
+
+        # Add workers setup here
+        LOG.info("#### Provision worker nodes")
+        for worker in workers:
+            commands = [
+                f'echo "TODO {worker}";',
+            ]
+            run_ssh_cmd_list(
+                ssh_client,
+                commands,
+                timeout=HostTimeout.NORMAL_OP
+            )
+    except:
+        LOG.error("Failed stage: %s", STG_SETUP_WORKERS)
+        raise
+
+
+@connect_to_ssh()
 def stage_unlock_workers(ssh_client):
     """
-    Unlock worker nodes via SSH.
+    Unlock all workers, wait for them to be enabled
 
     Args:
         - ssh_client (paramiko SSH client object): The SSH client to use for
@@ -1361,9 +1649,7 @@ def stage_unlock_workers(ssh_client):
         None.
     """
 
-    # Unlock all, wait for all hosts, except ctrl0 to be 'available'
     workers = list(get_hostnames(personalities=['worker']).values())
-    ctrl0 = V_BOX_OPTIONS.labname + '-controller-0'
 
     for worker in workers:
         run_ssh_cmd(
@@ -1373,86 +1659,111 @@ def stage_unlock_workers(ssh_client):
         LOG.info("Waiting 15s before next unlock")
         time.sleep(15)
 
-    # Wait for all hosts, except ctrl0 to be available
-    # At this stage we expect ctrl1 to also be available
-    hosts = list(get_hostnames(ignore=[ctrl0]).values())
-    wait_for_hosts(ssh_client, hosts, 'available')
+    LOG.info("#### Waiting for all worker nodes to be enabled")
+    wait_for_hosts(ssh_client, workers, 'enabled')
 
 
-@connect_to_ssh
+@connect_to_ssh()
+def stage_setup_controller_storage(ssh_client):
+    """Provision controller storage"""
+
+    try:
+        # Add controller storage setup here
+        LOG.info("#### Provision controller storage")
+        commands = [
+            'echo "TODO";',
+        ]
+        run_ssh_cmd_list(ssh_client,
+                         commands,
+                         timeout=HostTimeout.NORMAL_OP)
+    except:
+        LOG.error("Failed stage: %s", STG_SETUP_CTRL_STORAGE)
+        raise
+
+
+@connect_to_ssh()
 def stage_enable_kubernetes(ssh_client):
+    """Installation and configuration of Kubernetes dashboard"""
 
-    ip_addr, port = get_ssh_ip_and_port()
+    try:
+        ip_addr, port = get_ssh_ip_and_port()
 
-    local_path = V_BOX_OPTIONS.kubernetes_config_files
-    send_dir(
-        {
-            "source": local_path,
-            "remote_host": ip_addr,
-            "remote_port": port,
-            "destination":'/home/' + V_BOX_OPTIONS.username + '/',
-            "username": V_BOX_OPTIONS.username, "password": V_BOX_OPTIONS.password
-        }        
-    )
-    LOG.info("###### Adding port-forward rule for kubernetes dashboard ######")
+        local_path = V_BOX_OPTIONS.kubernetes_config_files
+        send_dir(
+            {
+                "source": local_path,
+                "remote_host": ip_addr,
+                "remote_port": port,
+                "destination":'/home/' + V_BOX_OPTIONS.username + '/',
+                "username": V_BOX_OPTIONS.username, "password": V_BOX_OPTIONS.password
+            }
+        )
+        LOG.info("#### Adding port-forward rule for kubernetes dashboard")
 
-    # Add port forward rule for Kubernetes dashboard visualization at 32000
-    ip_addr = V_BOX_OPTIONS.controller0_ip
-    rule_name = V_BOX_OPTIONS.labname + "-kubernetes-dasboard"
+        # Add port forward rule for Kubernetes dashboard visualization at 32000
+        ip_addr = V_BOX_OPTIONS.controller0_ip
+        rule_name = V_BOX_OPTIONS.labname + "-kubernetes-dasboard"
 
-    create_port_forward(rule_name,
-                        V_BOX_OPTIONS.vboxnet_name,
-                        local_port=V_BOX_OPTIONS.kubernetes_dashboard_port,
-                        guest_port='32000',
-                        guest_ip=ip_addr)
+        create_port_forward(rule_name,
+                            V_BOX_OPTIONS.vboxnet_name,
+                            local_port=V_BOX_OPTIONS.kubernetes_dashboard_port,
+                            guest_port='32000',
+                            guest_ip=ip_addr)
 
-    LOG.info("###### Installing Kubernetes dashboard ######")
+        LOG.info("#### Installing Kubernetes dashboard")
+        commands = [
+            'source /etc/platform/openrc'
+            '   && source /etc/profile'
+            '   && cp /etc/kubernetes/admin.conf ~/.kube/config'
+            '   && helm repo update;'
+            'helm repo add kubernetes-dashboard https://kubernetes.github.io/dashboard/'
+            '   && helm install kubernetes-dashboard kubernetes-dashboard/kubernetes-dashboard'
+            '      -f dashboard-values.yaml --version 6.0.8',
+        ]
+        run_ssh_cmd_list(
+            ssh_client,
+            commands,
+            timeout=HostTimeout.NORMAL_OP
+        )
 
-    _, _, exitcode = run_ssh_cmd(ssh_client,
-                'source /etc/platform/openrc && '
-                'source /etc/profile && '
-                'cp /etc/kubernetes/admin.conf ~/.kube/config && '
-                'helm repo update; helm repo add kubernetes-dashboard https://kubernetes.github.io/dashboard/ && '
-                'helm install kubernetes-dashboard kubernetes-dashboard/kubernetes-dashboard '
-                '-f dashboard-values.yaml --version 6.0.8', timeout=60)
+        LOG.info("#### Creating an admin-user service account with cluster-admin provileges")
+        commands = [
+            'kubectl apply -f admin-login.yaml'
+            '   && kubectl -n kube-system describe secret'
+            '       $(kubectl get secret'
+            '           | grep admin-user-sa-token'
+            '           | awk "{print $1}")'
+            '   | tee $HOME/token.txt',
+        ]
+        run_ssh_cmd_list(
+            ssh_client,
+            commands,
+            timeout=HostTimeout.NORMAL_OP
+        )
 
-    if exitcode == 0:
-        LOG.info("###### Creating an admin-user service account with cluster-admin provileges ######")
+        LOG.info("#### Sending token.txt to /home/%s", getpass.getuser())
+        ip_addr, port = get_ssh_ip_and_port()
+        username = V_BOX_OPTIONS.username
+        password = V_BOX_OPTIONS.password
+        source = f'/home/{username}/token.txt'
+        destination = f'/home/{getpass.getuser()}'
 
-        _, _, exitcode2 = run_ssh_cmd(ssh_client, 
-                                      'kubectl apply -f admin-login.yaml && kubectl -n kube-system '
-                                      'describe secret $(kubectl get secret | grep admin-user-sa-token | awk "{print $1}") | tee $HOME/token.txt', timeout=60)
-        if exitcode2 == 0:
-            send_token()
-            LOG.info('##### TOKEN CREATED AND FILE CONTAINING TOKEN SENT TO HOST AT /home/%s #####', getpass.getuser())
+        # Send token file to HOME/Desktop using rsync
+        LOG.info("#### rsync command")
+        cmd = (
+            f'rsync -avL --rsh="/usr/bin/sshpass -p {password} '
+            f'ssh -p {port} -o StrictHostKeyChecking=no -l {username}" '
+            f'{username}@{ip_addr}:{source}* {destination}'
+        )
+        exec_cmd(cmd)
+        LOG.info(
+            "#### TOKEN CREATED AND FILE CONTAINING TOKEN SENT TO HOST AT /home/%s",
+            getpass.getuser()
+        )
 
-    if exitcode != 0 or exitcode2 != 0:
-        msg = f'Installation of Kubernetes dashboard failed, expecting exit code of 0 but got {exitcode}.'
-        LOG.info(msg)
-        raise Exception(msg)
-
-
-def send_token():
-    LOG.info('###### Sending token.txt to /home/%s ######', getpass.getuser())
-    ip_addr, port = get_ssh_ip_and_port()
-    username =V_BOX_OPTIONS.username
-    password = V_BOX_OPTIONS.password
-    source = f'/home/{username}/token.txt'
-    destination = f'/home/{getpass.getuser()}'
-
-    # Send token file to HOME/Desktop using rsync
-    LOG.info("###### rsync command ######")
-    cmd = (f'rsync -avL --rsh="/usr/bin/sshpass -p {password} '
-           f'ssh -p {port} -o StrictHostKeyChecking=no -l {username}" '
-           f'{username}@{ip_addr}:{source}* {destination}')
-    LOG.info('CMD: %s', cmd)
-
-    with subprocess.Popen(cmd, shell=True, stdout=subprocess.PIPE) as process:
-        for line in iter(process.stdout.readline, b''):
-            LOG.info("%s", line.decode("utf-8").strip())
-        process.wait()
-        if process.returncode:
-            raise Exception(f'Error in rsync, return code: {process.returncode}')
+    except:
+        LOG.error("Failed stage: %s", STG_ENABLE_KUBERNETES)
+        raise
 
 
 def run_custom_script(script, timeout, console, mode):
@@ -1479,7 +1790,7 @@ def run_custom_script(script, timeout, console, mode):
         _, __, return_code = run_ssh_cmd(ssh_client, f"./{script}", timeout=timeout, mode=mode)
         if return_code != 0:
             LOG.info("Custom script '%s' return code is not 0. Aborting.", script)
-            raise Exception(f"Script execution failed with return code: {return_code}")  # pylint: disable=E0012, W0719
+            raise RuntimeError(f"Script execution failed with return code: {return_code}")
     else:
         sock, stream = _connect_to_serial()
         try:
@@ -1499,7 +1810,8 @@ def run_custom_script(script, timeout, console, mode):
                               f"echo 'Return code: [{script}]'",
                               timeout=3, prompt='Return code: [0]')
         finally:
-            sock.close()
+            if sock:
+                sock.close()
 
 
 def get_custom_script_options(options_list):
@@ -1528,7 +1840,7 @@ def get_custom_script_options(options_list):
     for char in not_allowed:
         if char in options_list:
             LOG.info("Char '%s' not allowed in options list: %s.", char, options_list)
-            raise Exception("Char not allowed in options_list")  # pylint: disable=E0012, W0719
+            raise TypeError("Char not allowed in options_list")
 
     # get options
     options = options_list.split(',')
@@ -1645,18 +1957,19 @@ def stage_custom_script5():
 STG_CREATE_LAB = "create-lab"
 STG_INSTALL_CONTROLLER0 = "install-controller-0"
 STG_CONFIG_CONTROLLER = "config-controller"
-STG_RSYNC_CONFIG = "rsync-config"
-STG_LAB_SETUP1 = "lab-setup1"
+STG_SETUP_CONTROLLER_0 = "setup-controller-0"
 STG_UNLOCK_CONTROLLER0 = "unlock-controller-0"
-STG_LAB_SETUP2 = "lab-setup2"
 STG_INSTALL_NODES = "install-nodes"
+STG_SETUP_CONTROLLER_1 = "setup-controller-1"
 STG_UNLOCK_CONTROLLER1 = "unlock-controller-1"
-STG_LAB_SETUP3 = "lab-setup3"
+STG_SETUP_STORAGES = "setup-storages"
 STG_UNLOCK_STORAGES = "unlock-storages"
-STG_LAB_SETUP4 = "lab-setup4"
+STG_SETUP_WORKERS = "setup-workers"
 STG_UNLOCK_WORKERS = "unlock-workers"
-STG_LAB_SETUP5 = "lab-setup5"
+STG_SETUP_CTRL_STORAGE = "setup-controller-storage"
 STG_ENABLE_KUBERNETES = "enable-kubernetes"
+STG_RSYNC_CONFIG = "rsync-config"
+STG_LAB_SETUP = "lab-setup"
 STG_CUSTOM_SCRIPT1 = "custom-script1"
 STG_CUSTOM_SCRIPT2 = "custom-script2"
 STG_CUSTOM_SCRIPT3 = "custom-script3"
@@ -1682,43 +1995,46 @@ STAGE_CALLBACKS = {
         {CALLBACK: stage_config_controller,
          HELP: "Run config controller using the --ansible-controller-config" \
                "updated based on --ini-* options."},
-    STG_RSYNC_CONFIG:
-        {CALLBACK: stage_rsync_config,
-         HELP: "Rsync all files from --config-files-dir and --config-files-dir* to /home/wrsroot."},
-    STG_LAB_SETUP1:
-        {CALLBACK: stage_lab_setup1,
-         HELP: "Run lab_setup with one or more --lab-setup-conf files from controller-0."},
+    STG_SETUP_CONTROLLER_0:
+        {CALLBACK: stage_setup_controller_0,
+         HELP: "Provision controller-0 networking and OSD storage."},
     STG_UNLOCK_CONTROLLER0:
         {CALLBACK: stage_unlock_controller0,
          HELP: "Unlock controller-0 and wait for it to reboot."},
-    STG_LAB_SETUP2:
-        {CALLBACK: stage_lab_setup2,
-         HELP: "Run lab_setup with one or more --lab-setup-conf files from controller-0."},
     STG_INSTALL_NODES:
         {CALLBACK: stage_install_nodes,
          HELP: "Generate a host-bulk-add.xml, apply it and install all" \
                "other nodes, wait for them to be 'online."},
+    STG_SETUP_CONTROLLER_1:
+        {CALLBACK: stage_setup_controller_1,
+         HELP: "Provision controller-1 networking and OSD storage."},
     STG_UNLOCK_CONTROLLER1:
         {CALLBACK: stage_unlock_controller1,
-         HELP: "Unlock controller-1, wait for it to be 'available'"},
-    STG_LAB_SETUP3:
-        {CALLBACK: stage_lab_setup3,
-         HELP: "Run lab_setup with one or more --lab-setup-conf files from controller-0."},
+         HELP: "Unlock controller-1, wait for it to be enabled"},
+    STG_SETUP_STORAGES:
+        {CALLBACK: stage_setup_storages,
+         HELP: "Provision dedicated storage nodes."},
     STG_UNLOCK_STORAGES:
         {CALLBACK: stage_unlock_storages,
-         HELP: "Unlock all storage nodes, wait for them to be 'available'"},
-    STG_LAB_SETUP4:
-        {CALLBACK: stage_lab_setup4,
-         HELP: "Run lab_setup with one or more --lab-setup-conf files from controller-0."},
+         HELP: "Unlock all storage nodes, wait for them to be enabled"},
+    STG_SETUP_WORKERS:
+        {CALLBACK: stage_setup_workers,
+         HELP: "Provision worker nodes."},
     STG_UNLOCK_WORKERS:
         {CALLBACK: stage_unlock_workers,
-         HELP: "Unlock all workers, wait for them to be 'available"},
-    STG_LAB_SETUP5:
-        {CALLBACK: stage_lab_setup5,
-         HELP: "Run lab_setup with one or more --lab-setup-conf files from controller-0."},
+         HELP: "Unlock all workers, wait for them to be enabled"},
+    STG_SETUP_CTRL_STORAGE:
+        {CALLBACK: stage_setup_controller_storage,
+         HELP: "Provision controller storage."},
     STG_ENABLE_KUBERNETES:
         {CALLBACK: stage_enable_kubernetes,
          HELP: "Installation and configuration of Kubernetes dashboard"},
+    STG_RSYNC_CONFIG:
+        {CALLBACK: stage_rsync_config,
+         HELP: "Rsync all files from --config-files-dir and --config-files-dir* to /home/wrsroot."},
+    STG_LAB_SETUP:
+        {CALLBACK: stage_lab_setup,
+         HELP: "Run lab_setup with one or more --lab-setup-conf files"},
     STG_CUSTOM_SCRIPT1:
         {CALLBACK: stage_custom_script1,
          HELP: "Run a custom script from /home/wrsroot, make sure you" \
@@ -1749,18 +2065,19 @@ STAGE_CALLBACKS = {
 AVAILABLE_STAGES = [STG_CREATE_LAB,
                     STG_INSTALL_CONTROLLER0,
                     STG_CONFIG_CONTROLLER,
-                    STG_RSYNC_CONFIG,
-                    STG_LAB_SETUP1,
+                    STG_SETUP_CONTROLLER_0,
                     STG_UNLOCK_CONTROLLER0,
-                    STG_LAB_SETUP2,
                     STG_INSTALL_NODES,
+                    STG_SETUP_CONTROLLER_1,
                     STG_UNLOCK_CONTROLLER1,
-                    STG_LAB_SETUP3,
+                    STG_SETUP_STORAGES,
                     STG_UNLOCK_STORAGES,
-                    STG_LAB_SETUP4,
+                    STG_SETUP_WORKERS,
                     STG_UNLOCK_WORKERS,
-                    STG_LAB_SETUP5,
+                    STG_SETUP_CTRL_STORAGE,
                     STG_ENABLE_KUBERNETES,
+                    STG_RSYNC_CONFIG,
+                    STG_LAB_SETUP,
                     STG_CUSTOM_SCRIPT1,
                     STG_CUSTOM_SCRIPT2,
                     STG_CUSTOM_SCRIPT3,
@@ -1773,8 +2090,7 @@ AIO_SX_STAGES = [
     STG_CREATE_LAB,
     STG_INSTALL_CONTROLLER0,
     STG_CONFIG_CONTROLLER,
-    STG_RSYNC_CONFIG,
-    STG_LAB_SETUP1,
+    STG_SETUP_CONTROLLER_0,
     STG_UNLOCK_CONTROLLER0,
     STG_ENABLE_KUBERNETES,
 ]
@@ -1783,11 +2099,10 @@ AIO_DX_STAGES = [
     STG_CREATE_LAB,
     STG_INSTALL_CONTROLLER0,
     STG_CONFIG_CONTROLLER,
-    STG_RSYNC_CONFIG,
-    STG_LAB_SETUP1,
+    STG_SETUP_CONTROLLER_0,
     STG_UNLOCK_CONTROLLER0,
     STG_INSTALL_NODES,
-    STG_LAB_SETUP2,
+    STG_SETUP_CONTROLLER_1,
     STG_UNLOCK_CONTROLLER1,
     STG_ENABLE_KUBERNETES,
 ]
@@ -1796,14 +2111,14 @@ STD_STAGES = [
     STG_CREATE_LAB,
     STG_INSTALL_CONTROLLER0,
     STG_CONFIG_CONTROLLER,
-    STG_RSYNC_CONFIG,
-    STG_LAB_SETUP1,
+    STG_SETUP_CONTROLLER_0,
     STG_UNLOCK_CONTROLLER0,
     STG_INSTALL_NODES,
-    STG_LAB_SETUP2,
+    STG_SETUP_CONTROLLER_1,
     STG_UNLOCK_CONTROLLER1,
-    STG_LAB_SETUP3,
+    STG_SETUP_WORKERS,
     STG_UNLOCK_WORKERS,
+    STG_SETUP_CTRL_STORAGE,
     STG_ENABLE_KUBERNETES,
 ]
 
@@ -1811,17 +2126,15 @@ STORAGE_STAGES = [
     STG_CREATE_LAB,
     STG_INSTALL_CONTROLLER0,
     STG_CONFIG_CONTROLLER,
-    STG_RSYNC_CONFIG,
-    STG_LAB_SETUP1,
+    STG_SETUP_CONTROLLER_0,
     STG_UNLOCK_CONTROLLER0,
     STG_INSTALL_NODES,
-    STG_LAB_SETUP2,
+    STG_SETUP_CONTROLLER_1,
     STG_UNLOCK_CONTROLLER1,
-    STG_LAB_SETUP3,
+    STG_SETUP_STORAGES,
     STG_UNLOCK_STORAGES,
-    STG_LAB_SETUP4,
+    STG_SETUP_WORKERS,
     STG_UNLOCK_WORKERS,
-    STG_LAB_SETUP5,
     STG_ENABLE_KUBERNETES,
 ]
 
@@ -1846,11 +2159,11 @@ def load_config():
     global V_BOX_OPTIONS  # pylint: disable=global-statement
     V_BOX_OPTIONS = handle_args().parse_args()
 
-    oam_config = [getattr(OAM, attr)
-                  for attr in dir(OAM) if not attr.startswith('__')]
+    if V_BOX_OPTIONS.sysadmin_password is None:
+        V_BOX_OPTIONS.sysadmin_password = V_BOX_OPTIONS.password
 
     if V_BOX_OPTIONS.vboxnet_ip is None:
-        V_BOX_OPTIONS.vboxnet_ip = oam_config[0]['ip']
+        V_BOX_OPTIONS.vboxnet_ip = OAM_CONFIG[0]['ip']
 
     if V_BOX_OPTIONS.hostiocache:
         V_BOX_OPTIONS.hostiocache = 'on'
@@ -1869,23 +2182,28 @@ def load_config():
                 V_BOX_OPTIONS.controller0_ip = loaded.get('external_oam_node_0_address')
                 V_BOX_OPTIONS.controller1_ip = loaded.get('external_oam_node_1_address')
 
-                assert V_BOX_OPTIONS.controller_floating_ip, "Missing external_oam_floating_address from ansible config file"
-                assert V_BOX_OPTIONS.controller0_ip, "Missing external_oam_node_0_address from ansible config file"
-                assert V_BOX_OPTIONS.controller1_ip, "Missing external_oam_node_1_address from ansible config file"
+                assert V_BOX_OPTIONS.controller_floating_ip, \
+                    "Missing external_oam_floating_address from ansible config file"
+                assert V_BOX_OPTIONS.controller0_ip, \
+                    "Missing external_oam_node_0_address from ansible config file"
+                assert V_BOX_OPTIONS.controller1_ip, \
+                    "Missing external_oam_node_1_address from ansible config file"
             else:
                 V_BOX_OPTIONS.controller_floating_ip = None
-                # In a AIO-SX configuration the ip of controller-0 must be the same as the floating defined in ansible config file.
+                # In a AIO-SX configuration the ip of controller-0 must be
+                # the same as the floating defined in ansible config file.
                 V_BOX_OPTIONS.controller0_ip = loaded.get('external_oam_floating_address')
                 V_BOX_OPTIONS.controller1_ip = None
 
-                assert V_BOX_OPTIONS.controller0_ip, "Missing external_oam_floating_address from ansible config file"
+                assert V_BOX_OPTIONS.controller0_ip, \
+                    "Missing external_oam_floating_address from ansible config file"
     except FileNotFoundError:
-        print (f' \n Ansible configuration file not found in {V_BOX_OPTIONS.ansible_controller_config} \n')
+        print("\n Error: Ansible configuration file not found in %s\n",
+              V_BOX_OPTIONS.ansible_controller_config)
         sys.exit(1)
     except ruamel.yaml.YAMLError:
         print("\n Error while parsing YAML file \n")
         sys.exit()
-
 
     if V_BOX_OPTIONS.setup_type == AIO_SX:
         V_BOX_OPTIONS.controllers = 1
@@ -1914,7 +2232,12 @@ def validate(v_box_opt, m_stages):
             print("Please set --nat-controller0-local-ssh-port")
             err = True
         if v_box_opt.controllers > 1 and not v_box_opt.nat_controller1_local_ssh_port:
-            print("Second controller is configured, please set --nat-controller1-local-ssh-port")
+            print("Second controller is configured, "
+                  "please set --nat-controller1-local-ssh-port")
+            err = True
+        if v_box_opt.controllers > 1 and not v_box_opt.nat_controller_floating_ssh_port:
+            print("Second controller is configured, "
+                  "please set --nat-controller-floating-ssh-port")
             err = True
     else:
         if v_box_opt.setup_type != AIO_SX:
@@ -1925,22 +2248,23 @@ def validate(v_box_opt, m_stages):
             print("Please set --controller0-ip")
             err = True
         if v_box_opt.controllers > 1 and not v_box_opt.controller1_ip:
-            print("Second controller is configured, please set --controller1-ip")
+            print("Second controller is configured, "
+                  "please set --controller1-ip")
             err = True
     if STG_CONFIG_CONTROLLER in m_stages:
         if not v_box_opt.ansible_controller_config:
-            print(f"Please set --ansible-controller-config as needed by stage {STG_CONFIG_CONTROLLER}")
+            print("Please set --ansible-controller-config "
+                  f"as needed by stage {STG_CONFIG_CONTROLLER}")
             err = True
     if STG_RSYNC_CONFIG in m_stages:
         if not v_box_opt.config_files_dir and not v_box_opt.config_files_dir_dont_follow_links:
             print("Please set --config-files-dir and/or --config-files-dir-dont-follow-links "
-                  f"as needed by stage {STG_RSYNC_CONFIG} and {STG_LAB_SETUP1}")
+                  f"as needed by stage {STG_RSYNC_CONFIG} and {STG_LAB_SETUP}")
             err = True
-    if (STG_LAB_SETUP1 in m_stages or STG_LAB_SETUP2 in m_stages
-            or STG_LAB_SETUP3 in m_stages or STG_LAB_SETUP4 in m_stages
-            or STG_LAB_SETUP5 in m_stages):
+    if STG_LAB_SETUP in m_stages:
         if not v_box_opt.lab_setup_conf:
-            print("Please set at least one --lab-setup-conf file as needed by lab-setup stages")
+            print("Please set at least one --lab-setup-conf file "
+                  "as needed by lab-setup stages")
             err = True
         # file = ["lab_setup.sh"]
         dirs = []
@@ -1948,8 +2272,6 @@ def validate(v_box_opt, m_stages):
             dirs.append(v_box_opt.config_files_dir)
         if v_box_opt.config_files_dir_dont_follow_links:
             dirs.append(v_box_opt.config_files_dir_dont_follow_links)
-        # for directory in dirs:
-        #    pass
     if err:
         print("\nMissing arguments. Please check --help and --list-stages for usage.")
         sys.exit(5)
@@ -1974,9 +2296,6 @@ def wrap_stage_help(m_stage, stage_callbacks, number=None):
     return text
 
 
-# Define signal handler for ctrl+c
-
-
 def signal_handler():
     """
     This function is called when the user presses Ctrl+C. It prints a message to the
@@ -1987,6 +2306,31 @@ def signal_handler():
     print('You pressed Ctrl+C!')
     kpi.print_kpi_metrics()
     sys.exit(1)
+
+
+def log_heading_msg(msg, pattern='#', panel_size=20):
+    """
+    This function logs a formatted heading message with the style below
+
+    ####################################################################
+    ####################  Here goes the heading msg ####################
+    ####################################################################
+    """
+    panel = ""
+    i = 0
+    while i < panel_size:
+        panel = panel + pattern
+        i += 1
+
+    pad = ""
+    i = 0
+    while i < len(msg) + 2:
+        pad = pad + pattern
+        i += 1
+
+    LOG.info("%s%s%s", panel, pad, panel)
+    LOG.info("%s %s %s", panel, msg, panel)
+    LOG.info("%s%s%s", panel, pad, panel)
 
 
 # pylint: disable=invalid-name
@@ -2000,12 +2344,12 @@ if __name__ == "__main__":
         print(f"Defined setups: {list(STAGES_CHAINS.keys())}")
         if V_BOX_OPTIONS.setup_type and V_BOX_OPTIONS.setup_type in AVAILABLE_CHAINS:
             AVAILABLE_CHAINS = [V_BOX_OPTIONS.setup_type]
-        for setup in AVAILABLE_CHAINS:
-            i = 1
-            print(f"Stages for setup: {setup}")
-            for stage in STAGES_CHAINS[setup]:
-                print(wrap_stage_help(stage, STAGE_CALLBACKS[stage][HELP], i))
-                i += 1
+        for stg_chain in AVAILABLE_CHAINS:
+            stg_no = 1
+            print(f"Stages for setup on: {stg_chain}")
+            for stage in STAGES_CHAINS[stg_chain]:
+                print(wrap_stage_help(stage, STAGE_CALLBACKS[stage][HELP], stg_no))
+                stg_no += 1
         print("Available stages that can be used for --custom-stages:")
         for stage in AVAILABLE_STAGES:
             print(wrap_stage_help(stage, STAGE_CALLBACKS[stage][HELP]))
@@ -2034,22 +2378,22 @@ if __name__ == "__main__":
     else:
         # List all stages between 'from-stage' to 'to-stage'
         stages = STAGES_CHAINS[V_BOX_OPTIONS.setup_type]
-        from_index = 0
-        to_index = None
+        from_stg_index = 0
+        to_stg_index = None
         if V_BOX_OPTIONS.from_stage:
             if V_BOX_OPTIONS.from_stage == 'start':
-                from_index = 0
+                from_stg_index = 0
             else:
-                from_index = stages.index(V_BOX_OPTIONS.from_stage)
+                from_stg_index = stages.index(V_BOX_OPTIONS.from_stage)
         if V_BOX_OPTIONS.to_stage:
             if V_BOX_OPTIONS.from_stage == 'end':
-                to_index = -1
+                to_stg_index = -1
             else:
-                to_index = stages.index(V_BOX_OPTIONS.to_stage) + 1
-        if to_index is not None:
-            install_stages = stages[from_index:to_index]
+                to_stg_index = stages.index(V_BOX_OPTIONS.to_stage) + 1
+        if to_stg_index is not None:
+            install_stages = stages[from_stg_index:to_stg_index]
         else:
-            install_stages = stages[from_index:]
+            install_stages = stages[from_stg_index:]
     LOG.info("Executing %s stage(s): %s.", len(install_stages), install_stages)
 
     validate(V_BOX_OPTIONS, install_stages)
@@ -2058,12 +2402,10 @@ if __name__ == "__main__":
     prev_stage = None
     for stage in install_stages:
         stg_no += 1
-        start = time.time()
+        stg_start_time = time.time()
         try:
-            LOG.info("######## (%s/%s) Entering stage %s ########",
-                     stg_no,
-                     len(install_stages),
-                     stage)
+            stg_msg = f"({stg_no}/{len(install_stages)}) Entering stage {stage}"
+            log_heading_msg(stg_msg)
             STAGE_CALLBACKS[stage][CALLBACK]()
 
             # Take snapshot if configured
@@ -2073,16 +2415,16 @@ if __name__ == "__main__":
                     f"snapshot-AFTER-{stage}")
 
             # Compute KPIs
-            duration = time.time() - start
-            kpi.set_kpi_metric(stage, duration)
+            stg_duration = time.time() - stg_start_time
+            kpi.set_kpi_metric(stage, stg_duration)
             kpi.print_kpi(stage)
             kpi.print_kpi('total')
-        except Exception as e:
-            duration = time.time() - start
-            kpi.set_kpi_metric(stage, duration)
+        except Exception as stg_exc:
+            stg_duration = time.time() - stg_start_time
+            kpi.set_kpi_metric(stage, stg_duration)
             LOG.info("INSTALL FAILED, ABORTING!")
             kpi.print_kpi_metrics()
-            LOG.info("Exception details: %s", e)
+            LOG.info("Exception details: %s", repr(stg_exc))
             raise
         # Stage completed
         prev_stage = stage
