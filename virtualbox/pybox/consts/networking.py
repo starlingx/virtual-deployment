@@ -182,5 +182,6 @@ class Serial:
         "uartbase": "0x3F8",
         "uartport": "4",
         "uartmode": "tcpserver",
+        # The port number of the ssh connection of controller-1 wil be added to the uartpath so 2 deployments don't have the same TCP port.
         "uartpath": 10000,
     }
