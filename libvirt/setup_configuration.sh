@@ -45,7 +45,8 @@ if [ $? -ne 0 ]; then
     exit 1
 fi
 
-if ([ "$CONFIGURATION" == "controllerstorage" ] || [ "$CONFIGURATION" == "dedicatedstorage" ]); then
+WORK_CFGS="duplex controllerstorage dedicatedstorage"
+if [[ " $WORK_CFGS " == *" $CONFIGURATION "* ]]; then
     for ((i=0; i<=$WORKER_NODES_NUMBER; i++)); do
         create_node "worker" ${i} ${CONFIGURATION} ${BRIDGE_INTERFACE}
         if [ $? -ne 0 ]; then

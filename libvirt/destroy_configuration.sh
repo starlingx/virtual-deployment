@@ -34,7 +34,8 @@ fi
 configuration_check ${CONFIGURATION}
 destroy_controller ${CONFIGURATION} ${CONTROLLER}
 
-if ([ "$CONFIGURATION" == "controllerstorage" ] || [ "$CONFIGURATION" == "dedicatedstorage" ]); then
+WORK_CFGS="duplex controllerstorage dedicatedstorage"
+if [[ " $WORK_CFGS " == *" $CONFIGURATION "* ]]; then
     for ((i=0; i<=$WORKER_NODES_NUMBER; i++)); do
         destroy_node "worker" ${i} ${CONFIGURATION}
     done
