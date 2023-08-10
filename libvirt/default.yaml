@@ -9,12 +9,28 @@ worker_nodes_num: 1
 storage_nodes_num: 1
 domain_dir: 'vms'
 default_disk: /var/lib/libvirt/images
+aio_default_cpu: 6
+aio_default_mem: 18
+default_cpu: 4
+default_mem: 16
 controllerlist:
   - disk: /var/lib/libvirt/images
+    cpu: 6
+    mem: 18
   - disk: /var/lib/libvirt/images
+    cpu: 6
+    mem: 18
 workerlist:
   - disk: /var/lib/libvirt/images
+    cpu: 4
+    mem: 16
   - disk: /var/lib/libvirt/images
+    cpu: 4
+    mem: 16
 storagelist:
   - disk: /var/lib/libvirt/images
+    cpu: 4
+    mem: 16
   - disk: /var/lib/libvirt/images
+    cpu: 4
+    mem: 16

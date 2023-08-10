@@ -20,3 +20,8 @@ export WORKER_NODES_NUMBER="$( ${GET_CFG} worker_nodes_num )"
 export STORAGE_NODES_NUMBER="$( ${GET_CFG} storage_nodes_num )"
 export DOMAIN_DIRECTORY="$( ${GET_CFG} domain_dir )"
 export DEFAULT_DISK_DIR="$( ${GET_CFG} default_disk )"
+export DEFAULT_CPU="$( ${GET_CFG} default_cpu )"
+export DEFAULT_MEM="$( ${GET_CFG} default_mem )"
+export AIO_DEFAULT_CPU="$( ${GET_CFG} aio_default_cpu )"
+export AIO_DEFAULT_MEM="$( ${GET_CFG} aio_default_mem )"
+

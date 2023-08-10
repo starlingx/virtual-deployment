@@ -18,7 +18,7 @@ import yaml
 BRIDGE_LIMIT = 9
 
 # Fields that should be set in a Yaml configuration file
-SUPPORTED_HOST_KEYS = ['disk']
+SUPPORTED_HOST_KEYS = ['disk', 'cpu', 'mem']
 
 GEN_FIELDS = ('bridge_interface', 'controller', 'worker',
               'domain_dir', 'storage', 'default_disk')
@@ -27,9 +27,12 @@ IP_FIELDS = ('ext_network', 'ext_IP')
 
 HOST_FIELDS = ('controllerlist', 'workerlist', 'storagelist')
 
+NUMBER_FIELDS = ('aio_default_cpu', 'aio_default_mem', 'default_cpu',
+                 'default_mem')
+
 NODES_NUM = ('worker_nodes_num', 'storage_nodes_num')
 
-FIELDS = GEN_FIELDS + IP_FIELDS + HOST_FIELDS + NODES_NUM
+FIELDS = NODES_NUM + GEN_FIELDS + IP_FIELDS + HOST_FIELDS + NUMBER_FIELDS
 
 HELP_TEXT = """
 use:
@@ -37,6 +40,14 @@ use:
   ./config.py <config_file> <list key> <index> <key>
   ./config.py --validate <config_file>
 """
+
+
+def number_validate(value, field):
+    error = 0
+    if not isinstance(value, int):
+        print('%s not valid for %s' % (value, field), file=sys.stderr)
+        error += 1
+    return error
 
 
 # Allows the user to see how this script is used
@@ -72,6 +83,8 @@ def host_key_check(listdata, printname):
 
 # Iterated through lists and returns specific fields
 def item_from_list(data, fields, num):
+    item = None
+
     try:
         listdata = data[fields[0]]
         key2 = fields[2]
@@ -82,8 +95,8 @@ def item_from_list(data, fields, num):
             except (IndexError, KeyError):
                 # Node index is not config yaml
                 # Specified data key is not in config yaml
-                item = data['default_disk']
-
+                if key2 == 'disk':
+                    item = data['default_disk']
         else:
             print('ValueError: key %s is not supported' % key2,
                   file=sys.stderr)
@@ -92,7 +105,6 @@ def item_from_list(data, fields, num):
     except TypeError as e:
         print('Sanity: incorrect key type for list or dictionary read:'
               ' % s ' % e, file=sys.stderr)
-        item = data['default_disk']
     return(item)
 
 
@@ -106,6 +118,27 @@ def check_path(value, field):
         print(field + ' does not contain valid path', file=sys.stderr)
         return 1
     return 0
+
+
+# Validation for checking cpu and memory values
+def host_key_validate(data, field, value):
+    errnum = 0
+    for i in range(len(value)):
+        for key in SUPPORTED_HOST_KEYS:
+            fieldlist = [field, i, key]
+            item = item_from_list(data, fieldlist, i)
+            if key == 'disk':
+                err = check_path(item, field)
+                if not err == 0:
+                    print('%s index %s has bad path' % (field, i),
+                          file=sys.stderr)
+                    errnum += 1
+            elif key in ('cpu', 'mem'):
+                if not isinstance(item, int):
+                    print('%s is not valid for %s' %
+                          (item, field), file=sys.stderr)
+                    errnum += 1
+    return errnum
 
 
 # Validation for checking general fields
@@ -146,21 +179,12 @@ def host_validate(value, field, data):
     errnum = 0
     if isinstance(value, list):
         # This is a host list, check if the keys are recognized
-        errnum = host_key_check(value, field)
+        errnum += host_key_check(value, field)
         if errnum:
             return errnum
 
         # validate each recognized key
-        for i in range(len(value)):
-            for key in SUPPORTED_HOST_KEYS:
-                fieldlist = [field, i, key]
-                item = item_from_list(data, fieldlist, i)
-                if key == 'disk':
-                    err = check_path(item, field)
-                    if not err == 0:
-                        print('%s index %s has bad path' % (field, i),
-                              file=sys.stderr)
-                        errnum += err
+        errnum += host_key_validate(data, field, value)
     else:
         print(field + ' is not a list',
               file=sys.stderr)
@@ -233,9 +257,12 @@ def validator(config_file):
         try:
             value = data[field]
         except KeyError:
-            print(' %s does not exist' % field, file=sys.stderr)
+            print('%s does not exist' % field, file=sys.stderr)
             ERROR += 1
             continue
+
+        if (field in NUMBER_FIELDS):
+            ERROR += number_validate(value, field)
 
         # Checking that most fields are alphanumerical
         if (field in GEN_FIELDS):
@@ -278,6 +305,10 @@ def readvalue(config_file, fieldlist):
                 sys.exit(1)
 
             result = item_from_list(data, fieldlist, num)
+
+            if not result:
+                sys.exit(1)
+
             print(result)
         else:
             print('TypeError: %s is not list' % fieldlist[0], file=sys.stderr)

@@ -59,6 +59,48 @@ get_disk(){
     echo $diskdir
 }
 
+get_cpu(){
+
+    local field=$1
+    local num=$2
+    local cpu_count
+
+    if [ -n "$CONFIG_FILE" ] && [ -f "$CONFIG_FILE" ]; then
+        cpu_count=$( ./config.py $CONFIG_FILE $field $num cpu )
+    fi
+
+    if [ -z "$cpu_count" ]; then
+        if [ $field == 'controllerlist' ] && ([ $CONFIGURATION == \
+        'simplex' ] || [ $CONFIGURATION == 'duplex' ]); then
+            cpu_count=$AIO_DEFAULT_CPU
+        else
+            cpu_count=$DEFAULT_CPU
+        fi
+    fi
+    echo $cpu_count
+}
+
+get_mem(){
+
+    local field=$1
+    local num=$2
+    local memory
+
+    if [ -n "$CONFIG_FILE" ] && [ -f "$CONFIG_FILE" ]; then
+        memory=$( ./config.py $CONFIG_FILE $field $num mem )
+    fi
+
+    if [ -z "$memory" ]; then
+        if [ $field == 'controllerlist' ] && ([ $CONFIGURATION == \
+        'simplex' ] || [ $CONFIGURATION == 'duplex' ]); then
+            memory=$AIO_DEFAULT_MEM
+        else
+            memory=$DEFAULT_MEM
+        fi
+    fi
+    echo $memory
+}
+
 # delete a node's disk file in a safe way
 delete_disk() {
     local fpath="$1"
@@ -113,6 +155,8 @@ create_controller() {
         CONTROLLER_NODE=${CONFIGURATION}-${CONTROLLER}-${i}
         DOMAIN_FILE=${DOMAIN_DIRECTORY}/${CONTROLLER_NODE}.xml
 
+        CPU="$( get_cpu controllerlist $i )"
+        MEM="$( get_mem controllerlist $i )"
         DISK_LOCATION="$( get_disk controllerlist $i )"
         mkdir -p "${DISK_LOCATION}"
         if [ $? -ne 0 ]; then
@@ -130,6 +174,8 @@ create_controller() {
         fi
         sed -i -e "
             s,NAME,${CONTROLLER_NODE},
+            s,%CPU%,${CPU},
+            s,%MEM%,${MEM},
             s,DISK0,${DISK_LOCATION}/${CONTROLLER_NODE}-0.img,
             s,DISK1,${DISK_LOCATION}/${CONTROLLER_NODE}-1.img,
             s,%BR1%,${BRIDGE_INTERFACE}1,
@@ -199,9 +245,13 @@ create_node() {
 
     if [ $IDENTITY == 'worker' ]; then
         NODE="${CONFIGURATION}-${WORKER}-${INDEX}"
+        CPU="$( get_cpu workerlist $INDEX )"
+        MEM="$( get_mem workerlist $INDEX )"
         DISK_LOCATION="$( get_disk workerlist $INDEX )"
     elif [ $IDENTITY == 'storage' ]; then
         NODE="${CONFIGURATION}-${STORAGE}-${INDEX}"
+        CPU="$( get_cpu storagelist $INDEX )"
+        MEM="$( get_mem storagelist $INDEX )"
         DISK_LOCATION="$( get_disk storagelist $INDEX )"
     fi
     mkdir -p "${DISK_LOCATION}"
@@ -217,7 +267,9 @@ create_node() {
     sudo qemu-img create -f qcow2 ${DISK_LOCATION}/${NODE}-1.img 200G
     cp ${IDENTITY}.xml ${DOMAIN_FILE}
     sed -i -e "
-        s,NAME,${NODE},;
+        s,NAME,${NODE},
+        s,%CPU%,${CPU},
+        s,%MEM%,${MEM},
         s,DISK0,${DISK_LOCATION}/${NODE}-0.img,;
         s,DISK1,${DISK_LOCATION}/${NODE}-1.img,
         s,%BR1%,${BRIDGE_INTERFACE}1,
