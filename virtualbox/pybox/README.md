@@ -38,27 +38,24 @@ Example stages:
 - ansible-controller-config updated based on args options.
 - rsync-config         # Rsync all files from --config-files-dir and
                          --config-files-dir* to /home/sysadmin.
-- lab-setup1           # Run lab_setup with one or more --lab-setup-conf
+- setup-controller-0   # Run lab_setup with one or more --lab-setup-conf
                          files from controller-0.
 - unlock-controller-0  # Unlock controller-0 and wait for it to reboot.
-- lab-setup2           # Run lab_setup with one or more --lab-setup-conf
-                         files from controller-0.
 
 Example chains: [create-lab, install-controller-0, config-controller,
-rsync-config, lab-setup1, unlock-controller-0, lab-setup2]. This chain
-will install an AIO-SX.
+setup-controller-0, unlock-controller-0]. This chain will install an AIO-SX.
 
 The autoinstaller has a predefined set of chains. The user can select from
 these chains and choose from which stage to which stage to do the install.
-For example, if the user already executed config_controller, they can choose
-to continue from rsync-config to lab-setup2.
+For example, if the user already executed config_controller, he or she can
+choose to continue from setup-controller-0 to unlock-controller-0.
 
 The user can also create a custom set of chains, as he sees fit by
 specifying them in the desired order. This allows better customization of
 the install process. For example, the user might want to execute his own
 script after config_controller.  In this case, he will have to specify a
 chain like this: [create-lab, install-controller-0, config-controller,
-rsync-config, custom-script1, lab-setup1, unlock-controller-0, lab-setup2]
+rsync-config, custom-script1, setup-controller-0, unlock-controller-0]
 
 The installer supports creating virtualbox snapshots after each stage so
 the user does not need to reinstall from scratch. The user can restore the
@@ -125,10 +122,10 @@ will be configured and used.
     sudo apt install virtualbox socat git rsync sshpass openssh-client python3-pip python3-venv
     ```
 
-2. Create a NAT Network with the `VBoxManage` CLI that is installed with VirtualBox:
+2. Create a NAT Network with the `vboxmanage` CLI that is installed with VirtualBox:
 
     ```shell
-    VBoxManage natnetwork add --netname NatNetwork --network 10.10.10.0/24 --dhcp off --ipv6 on
+    vboxmanage natnetwork add --netname NatNetwork --network 10.10.10.0/24 --dhcp off --ipv6 on
     ```
 
 3. Checkout the repository, and set up Python's Virtual Environment with:
@@ -172,6 +169,9 @@ running it):
       --snapshot
     ```
 
+The StarlingX admin and sysadmin passwords are administrated by the argument --password.
+Optionally, a distinct sysadmin password may be assigned by the argument --sysadmin-password.
+
 The script takes a while to do all the things (from creating a VM and
 installing an OS in it to configuring StarlingX). Several restarts might
 occur on the VM, and you might see a VirtualBox window with a prompt.
@@ -184,4 +184,3 @@ running.
 ├── consts: contains modules for managing virtual lab environments, including classes for Lab, Subnets, NICs, OAM, Serial, nodes, and HostTimeout.
 ├── helper: contains modules for interacting with a StarlingX controller-0 server via a serial connection, configuring system settings, and managing virtual machines using VirtualBox.
 └── utils: contains modules for initializing logging, tracking and reporting KPIs, connecting and communicating with remote hosts via local domain socket, and sending files and directories to remote servers using rsync and paramiko libraries.
-

@@ -11,8 +11,8 @@ rsync and paramiko libraries.
 import getpass
 import os
 import time
-import subprocess
 import paramiko
+from helper.install_lab import exec_cmd
 from utils.install_log import LOG
 
 
@@ -47,6 +47,7 @@ def sftp_send(source, destination, client_dict):
         except Exception:  # pylint: disable=W0703
             LOG.info("******* try again")
             retry += 1
+            LOG.info("Waiting 10s")
             time.sleep(10)
 
     LOG.info("Sending file from %s to %s", source, destination)
@@ -102,25 +103,15 @@ def send_dir(params_dict):
             keygen_arg = f"[127.0.0.1]:{remote_port}"
         else:
             keygen_arg = remote_host
-        cmd = f'ssh-keygen -f "/home/{getpass.getuser()}/.ssh/known_hosts" -R {keygen_arg}'
-        LOG.info("CMD: %s", cmd)
-        with subprocess.Popen(cmd, shell=True, stdout=subprocess.PIPE) as process:
-            for line in iter(process.stdout.readline, b''):
-                LOG.info("%s", line.decode("utf-8").strip())
-            process.wait()
+        cmd = f'ssh-keygen -f \
+                    "/home/{getpass.getuser()}/.ssh/known_hosts" -R {keygen_arg} 2>/dev/null'
+        exec_cmd(cmd)
 
-    LOG.info('Running rsync of dir: %s -> %s@%s:%s', source, username, remote_host, destination)
+    LOG.info('#### Running rsync of dir: %s -> %s@%s:%s', source, username, remote_host, destination)
     cmd = (f'rsync -av{follow_links} --rsh="/usr/bin/sshpass -p {password} '
            f'ssh -p {remote_port} -o StrictHostKeyChecking=no -l {username}" '
            f'{source}* {username}@{remote_host}:{destination}')
-    LOG.info("CMD: %s", cmd)
-
-    with subprocess.Popen(cmd, shell=True, stdout=subprocess.PIPE) as process:
-        for line in iter(process.stdout.readline, b''):
-            LOG.info("%s", line.decode("utf-8").strip())
-        process.wait()
-    if process.returncode:
-        raise Exception(f"Error in rsync, return code:{process.returncode}")  # pylint: disable=E0012, W0719
+    exec_cmd(cmd)
 
 
 def send_dir_fallback(source, remote_host, destination, username, password):
@@ -165,4 +156,5 @@ def send_dir_fallback(source, remote_host, destination, username, password):
     sftp_client.close()
     ssh_client.close()
     if send_img:
+        LOG.info("Waiting 10s")
         time.sleep(10)

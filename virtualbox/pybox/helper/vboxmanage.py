@@ -22,10 +22,8 @@ def vboxmanage_version():
     Return version of vbox.
     """
 
-    version = subprocess.check_output(
-        ["vboxmanage", "--version"], stderr=subprocess.STDOUT
-    )
-
+    cmd = ["vboxmanage", "--version"]
+    version = subprocess.check_output(cmd, stderr=subprocess.STDOUT)
     return version
 
 
@@ -40,17 +38,18 @@ def vboxmanage_extpack():
 
     LOG.info("Downloading extension pack")
     filename = f"Oracle_VM_VirtualBox_Extension_Pack-{version_path}.vbox-extpack"
-    cmd = f"http://download.virtualbox.org/virtualbox/{version_path}/{filename}"
-    result = subprocess.check_output(
-        ["wget", cmd, "-P", "/tmp"], stderr=subprocess.STDOUT
-    )
+    cmd = [
+        "wget",
+        f"http://download.virtualbox.org/virtualbox/{version_path}/{filename}",
+        "-P",
+        "/tmp"
+    ]
+    result = subprocess.check_output(cmd, stderr=subprocess.STDOUT)
     LOG.info(result)
 
     LOG.info("Installing extension pack")
-    result = subprocess.check_output(
-        ["vboxmanage", "extpack", "install", "/tmp/" + filename, "--replace"],
-        stderr=subprocess.STDOUT,
-    )
+    cmd = ["vboxmanage", "extpack", "install", "/tmp/" + filename, "--replace"]
+    result = subprocess.check_output(cmd, stderr=subprocess.STDOUT)
     LOG.info(result)
 
 
@@ -60,7 +59,7 @@ def get_all_vms(labname, option="vms"):
 
     Args:
         labname (str): The name of the lab to which the VMs belong.
-        option (str, optional): The VBoxManage command option to use when listing VMs.
+        option (str, optional): The vboxmanage command option to use when listing VMs.
             Defaults to "vms".
 
     Returns:
@@ -120,6 +119,7 @@ def take_snapshot(labname, snapshot_name):
 
     _resume_running_vms(runningvms)
 
+    LOG.info("Waiting 10s before running VMs")
     time.sleep(10)
 
     if runningvms:
@@ -213,18 +213,22 @@ def restore_snapshot(node_list, name):
     LOG.info("Restore snapshot of %s for hosts %s", name, node_list)
     if len(node_list) != 0:
         vboxmanage_controlvms(node_list, "poweroff")
+        LOG.info("Waiting 5s")
         time.sleep(5)
     if len(node_list) != 0:
         for host in node_list:
             vboxmanage_restoresnapshot(host, name)
+            LOG.info("Waiting 5s")
             time.sleep(5)
         for host in node_list:
             if "controller-0" not in host:
                 vboxmanage_startvm(host)
+                LOG.info("Waiting 10s")
                 time.sleep(10)
         for host in node_list:
             if "controller-0" in host:
                 vboxmanage_startvm(host)
+                LOG.info("Waiting 10s")
                 time.sleep(10)
 
 
@@ -233,9 +237,8 @@ def vboxmanage_list(option="vms"):
     This returns a list of vm names.
     """
 
-    result = subprocess.check_output(
-        ["vboxmanage", "list", option], stderr=subprocess.STDOUT
-    )
+    cmd = ["vboxmanage", "list", option]
+    result = subprocess.check_output(cmd, stderr=subprocess.STDOUT)
     vms_list = []
     for item in result.splitlines():
         vm_name = re.match(b'"(.*?)"', item)
@@ -251,10 +254,8 @@ def vboxmanage_showinfo(host):
 
     if not isinstance(host, str):
         host.decode("utf-8")
-    result = subprocess.check_output(
-        ["vboxmanage", "showvminfo", host, "--machinereadable"],
-        stderr=subprocess.STDOUT,
-    )
+    cmd = ["vboxmanage", "showvminfo", host, "--machinereadable"]
+    result = subprocess.check_output(cmd, stderr=subprocess.STDOUT)
     return result
 
 
@@ -267,20 +268,18 @@ def vboxmanage_createvm(hostname, labname):
     assert labname, "Labname is required"
     group = "/" + labname
     LOG.info("Creating VM %s", hostname)
-    subprocess.check_output(
-        [
-            "vboxmanage",
-            "createvm",
-            "--name",
-            hostname,
-            "--register",
-            "--ostype",
-            "Linux_64",
-            "--groups",
-            group,
-        ],
-        stderr=subprocess.STDOUT,
-    )
+    cmd = [
+        "vboxmanage",
+        "createvm",
+        "--name",
+        hostname,
+        "--register",
+        "--ostype",
+        "Linux_64",
+        "--groups",
+        group,
+    ]
+    subprocess.check_output(cmd, stderr=subprocess.STDOUT)
 
 
 def vboxmanage_deletevms(hosts=None):
@@ -293,10 +292,9 @@ def vboxmanage_deletevms(hosts=None):
     if len(hosts) != 0:
         for hostname in hosts:
             LOG.info("Deleting VM %s", hostname)
-            subprocess.check_output(
-                ["vboxmanage", "unregistervm", hostname, "--delete"],
-                stderr=subprocess.STDOUT,
-            )
+            cmd = ["vboxmanage", "unregistervm", hostname, "--delete"]
+            subprocess.check_output(cmd, stderr=subprocess.STDOUT)
+            LOG.info("Waiting 10s")
             time.sleep(10)
             # in case medium is still present after delete
             vboxmanage_deletemedium(hostname)
@@ -318,25 +316,21 @@ def vboxmanage_hostonlyifcreate(name="vboxnet0", oam_ip=None, netmask=None):
     assert netmask, "Must provide an OAM Netmask"
 
     LOG.info("Creating Host-only Network")
-
-    subprocess.check_output(
-        ["vboxmanage", "hostonlyif", "create"], stderr=subprocess.STDOUT
-    )
+    cmd = ["vboxmanage", "hostonlyif", "create"]
+    subprocess.check_output(cmd, stderr=subprocess.STDOUT)
 
     LOG.info("Provisioning %s with IP %s and Netmask %s", name, oam_ip, netmask)
-    subprocess.check_output(
-        [
-            "vboxmanage",
-            "hostonlyif",
-            "ipconfig",
-            name,
-            "--ip",
-            oam_ip,
-            "--netmask",
-            netmask,
-        ],
-        stderr=subprocess.STDOUT,
-    )
+    cmd = [
+        "vboxmanage",
+        "hostonlyif",
+        "ipconfig",
+        name,
+        "--ip",
+        oam_ip,
+        "--netmask",
+        netmask,
+    ]
+    subprocess.check_output(cmd, stderr=subprocess.STDOUT)
 
 
 def vboxmanage_hostonlyifdelete(name="vboxnet0"):
@@ -346,9 +340,8 @@ def vboxmanage_hostonlyifdelete(name="vboxnet0"):
 
     assert name, "Must provide network name"
     LOG.info("Removing Host-only Network")
-    subprocess.check_output(
-        ["vboxmanage", "hostonlyif", "remove", name], stderr=subprocess.STDOUT
-    )
+    cmd = ["vboxmanage", "hostonlyif", "remove", name]
+    subprocess.check_output(cmd, stderr=subprocess.STDOUT)
 
 
 def vboxmanage_modifyvm(hostname, vm_config=None):
@@ -397,9 +390,8 @@ def vboxmanage_modifyvm(hostname, vm_config=None):
     cmd.extend(["--boot4"])
     cmd.extend(["net"])
 
-    LOG.info(cmd)
-
-    LOG.info("Updating VM %s configuration", hostname)
+    LOG.info("#### Updating VM %s configuration", hostname)
+    LOG.info("#### Executing command on the host machine:\n$ %s\n", ' '.join(str(i) for i in cmd))
     subprocess.check_output(cmd, stderr=subprocess.STDOUT)
 
 
@@ -525,21 +517,20 @@ def vboxmanage_storagectl(hostname=None, storectl="sata", hostiocache="off"):
 
     assert hostname, "Hostname is required"
     assert storectl, "Type of storage controller is required"
+
     LOG.info("Creating %s storage controller on VM %s", storectl, hostname)
-    subprocess.check_output(
-        [
-            "vboxmanage",
-            "storagectl",
-            hostname,
-            "--name",
-            storectl,
-            "--add",
-            storectl,
-            "--hostiocache",
-            hostiocache,
-        ],
-        stderr=subprocess.STDOUT,
-    )
+    cmd = [
+        "vboxmanage",
+        "storagectl",
+        hostname,
+        "--name",
+        storectl,
+        "--add",
+        storectl,
+        "--hostiocache",
+        hostiocache,
+    ]
+    subprocess.check_output(cmd, stderr=subprocess.STDOUT)
 
 
 def vboxmanage_storageattach(hostname, storage_config):
@@ -552,7 +543,7 @@ def vboxmanage_storageattach(hostname, storage_config):
             Possible key values: storectl, storetype, disk, port_num, device_num.
 
     Returns:
-        str: The output of the VBoxManage command.
+        str: The output of the vboxmanage command.
     """
 
     assert hostname, "Hostname is required"
@@ -574,25 +565,22 @@ def vboxmanage_storageattach(hostname, storage_config):
         storectl,
         hostname,
     )
-
-    return subprocess.check_output(
-        [
-            "vboxmanage",
-            "storageattach",
-            hostname,
-            "--storagectl",
-            storectl,
-            "--medium",
-            disk,
-            "--type",
-            storetype,
-            "--port",
-            port_num,
-            "--device",
-            device_num,
-        ],
-        stderr=subprocess.STDOUT,
-    )
+    cmd = [
+        "vboxmanage",
+        "storageattach",
+        hostname,
+        "--storagectl",
+        storectl,
+        "--medium",
+        disk,
+        "--type",
+        storetype,
+        "--port",
+        port_num,
+        "--device",
+        device_num,
+    ]
+    return subprocess.check_output(cmd, stderr=subprocess.STDOUT)
 
 
 def vboxmanage_deletemedium(hostname, vbox_home_dir="/home"):
@@ -625,20 +613,18 @@ def vboxmanage_deletemedium(hostname, vbox_home_dir="/home"):
     for disk in disk_list:
         LOG.info("Disconnecting disk %s from vbox.", disk)
         try:
-            result = subprocess.check_output(
-                [
-                    "vboxmanage",
-                    "closemedium",
-                    "disk",
-                    f"{vbox_home_dir}{disk}",
-                    "--delete",
-                ],
-                stderr=subprocess.STDOUT,
-            )
+            cmd = [
+                "vboxmanage",
+                "closemedium",
+                "disk",
+                f"{vbox_home_dir}{disk}",
+                "--delete",
+            ]
+            result = subprocess.check_output(cmd, stderr=subprocess.STDOUT)
             LOG.info(result)
         except subprocess.CalledProcessError as exception:
             # Continue if failures, disk may not be present
-            LOG.info(
+            LOG.warning(
                 "Error disconnecting disk, continuing. "
                 "Details: stdout: %s stderr: %s",
                 exception.stdout,
@@ -647,8 +633,8 @@ def vboxmanage_deletemedium(hostname, vbox_home_dir="/home"):
         LOG.info("Removing backing file %s", disk)
         try:
             os.remove(f"{vbox_home_dir}{disk}")
-        except: # pylint: disable=bare-except
-            pass
+        except Exception as exc:
+            LOG.debug("Failure at removing backing file\nError: %s\n", repr(exc))
 
 
 def vboxmanage_createmedium(hostname=None, disk_list=None, vbox_home_dir="/home"):
@@ -691,25 +677,23 @@ def vboxmanage_createmedium(hostname=None, disk_list=None, vbox_home_dir="/home"
         )
 
         try:
-            result = subprocess.check_output(
-                [
-                    "vboxmanage",
-                    "createmedium",
-                    "disk",
-                    "--size",
-                    str(disk),
-                    "--filename",
-                    file_name,
-                    "--format",
-                    "vdi",
-                    "--variant",
-                    "standard",
-                ],
-                stderr=subprocess.STDOUT,
-            )
+            cmd = [
+                "vboxmanage",
+                "createmedium",
+                "disk",
+                "--size",
+                str(disk),
+                "--filename",
+                file_name,
+                "--format",
+                "vdi",
+                "--variant",
+                "standard",
+            ]
+            result = subprocess.check_output(cmd, stderr=subprocess.STDOUT)
             LOG.info(result)
         except subprocess.CalledProcessError as exception:
-            LOG.info("Error stdout: %s stderr: %s", exception.stdout, exception.stderr)
+            LOG.error("Error stdout: %s stderr: %s", exception.stdout, exception.stderr)
             raise
         vboxmanage_storageattach(
             hostname,
@@ -723,6 +707,8 @@ def vboxmanage_createmedium(hostname=None, disk_list=None, vbox_home_dir="/home"
         )
         disk_count += 1
         port_num += 1
+
+    LOG.info("Waiting 5s")
     time.sleep(5)
 
 
@@ -747,9 +733,8 @@ def vboxmanage_startvm(hostname=None, headless=False, force=False):
         LOG.info("Host %s is already started", hostname)
     else:
         LOG.info("Powering on VM %s", hostname)
-        result = subprocess.check_output(
-            ["vboxmanage", "startvm", hostname, "--type", interface_type], stderr=subprocess.STDOUT
-        )
+        cmd = ["vboxmanage", "startvm", hostname, "--type", interface_type]
+        result = subprocess.check_output(cmd, stderr=subprocess.STDOUT)
         LOG.info(result)
 
     # Wait for VM to start
@@ -808,6 +793,8 @@ def vboxmanage_restoresnapshot(host=None, name=None):
     subprocess.call(
         ["vboxmanage", "snapshot", host, "restore", name], stderr=subprocess.STDOUT
     )
+
+    LOG.info("Waiting 10s")
     time.sleep(10)
 
 
@@ -822,6 +809,7 @@ def vboxmanage_getrulename(network, local_port):
     Returns:
         (str): Name of rule or empty
     """
+
     # List information about all nat networks in VirtualBox
     cmd = ["vboxmanage", "list", "natnets"]
     result = subprocess.check_output(cmd, stderr=subprocess.STDOUT)
@@ -861,7 +849,9 @@ def vboxmanage_addportforward(rule_name, local_port, guest_ip, guest_port, netwo
         True if the port was added
         False if an error occurred when trying to add the port-forward rule.
     """
+
     rule = f"{rule_name}:tcp:[]:{local_port}:[{guest_ip}]:{guest_port}"
+
     LOG.info("Creating port-forwarding rule to: %s", rule)
     cmd = [
         "vboxmanage",
@@ -891,6 +881,7 @@ def vboxmanage_deleteportforward(rule_name, network):
     Returns:
         None
     """
+
     LOG.info(
         "Removing previous forwarding rule '%s' from NAT network '%s'",
         rule_name,

@@ -48,7 +48,7 @@ class ConnectTestCase(unittest.TestCase):
         # Assert
         mock_socket.assert_called_once_with(socket.AF_INET, socket.SOCK_STREAM, socket.IPPROTO_TCP)
         mock_socket.connect.assert_called_once_with(('localhost', port))
-        mock_log_info.assert_called_with("Connection failed")
+        mock_log_info.assert_called_with("Failed sock connection")
         self.assertIsNone(result)
 
 
@@ -116,9 +116,10 @@ class ExpectBytesTestCase(unittest.TestCase):
     Class to test expect_bytes method
     """
 
+    @patch("serial.LOG.debug")
     @patch("serial.LOG.info")
     @patch("serial.stdout.write")
-    def test_expect_bytes(self, mock_stdout_write, mock_log_info):
+    def test_expect_bytes(self, mock_stdout_write, mock_log_info, mock_log_debug):
         """
         Test expect_bytes method
         """
@@ -140,7 +141,7 @@ class ExpectBytesTestCase(unittest.TestCase):
         stream.expect_bytes.assert_called_once_with(f"{text}".encode('utf-8'), timeout=timeout)
         mock_stdout_write.assert_any_call('\n')
         mock_log_info.assert_any_call("Expecting text within %s minutes: %s\n", timeout / 60, text)
-        mock_log_info.assert_any_call("Found expected text: %s", text)
+        mock_log_debug.assert_any_call("Found expected text: %s", text)
 
 
 class SendBytesTestCase(unittest.TestCase):

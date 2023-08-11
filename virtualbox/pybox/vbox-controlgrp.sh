@@ -41,7 +41,7 @@ SNAP_ACTIONS="take delete restore"
 
 get_vms_by_group () {
     local group=$1
-    vms=$(VBoxManage list -l vms |
+    vms=$(vboxmanage list -l vms |
         awk -v group="/$group" \
         '/^Name:/ { name = $2; } '`
         '/^Groups:/ { groups = $2; } '`
@@ -62,7 +62,7 @@ if [[ "$SNAP_ACTIONS" = *"$ACTION"* ]]; then
     while read -r vm; do
         vm=(${vm})
         echo "Executing '$ACTION' on ${vm[0]}..."
-        VBoxManage snapshot ${vm[1]} "${ACTION}" "${SNAP_NAME}"
+        vboxmanage snapshot ${vm[1]} "${ACTION}" "${SNAP_NAME}"
     done <<< "$vms"
 elif [[ "$BASIC_INST_ACTIONS" = *"$ACTION"* ]]; then
     vms=$(get_vms_by_group "$GROUP")
@@ -70,7 +70,7 @@ elif [[ "$BASIC_INST_ACTIONS" = *"$ACTION"* ]]; then
     while read -r vm; do
         vm=(${vm})
         echo "Executing '$ACTION' on '${vm[0]}'..."
-        VBoxManage controlvm ${vm[1]} "${ACTION}"
+        vboxmanage controlvm ${vm[1]} "${ACTION}"
     done <<< "$vms"
     wait
 elif [[ "$ACTION" = "resume" ]]; then

@@ -1,0 +1,6 @@
+localhost.yml
+__pycache__/
+consts/__pycache__/
+helper/__pycache__/
+utils/__pycache__/
+venv/

@@ -12,9 +12,15 @@ CLEAR_CHAIN="no"
 SYSTEM_NAME=""
 RAM_QUOTA=""
 
-DEFAULT_IF0=eth0
-DEFAULT_IF1=eth1
-DEFAULT_IF2=eth2
+# Bare Metal
+# DEFAULT_IF0="eth0"
+# DEFAULT_IF1="eth1"
+# DEFAULT_IF2="eth2"
+
+# Virtual Box
+DEFAULT_IF0="enp0s3"
+DEFAULT_IF1="enp0s8"
+DEFAULT_IF2="enp0s9"
 
 CLI_NOWRAP=--nowrap
 DEFAULT_OPENSTACK_PASSWORD="Li69nux*"
@@ -101,7 +107,7 @@ SYSTEM_MODE=${system_mode:-none}
 DISTRIBUTED_CLOUD_ROLE="none"
 
 ## vswitch type
-VSWITCH_TYPE="avs"
+VSWITCH_TYPE="ovs-dpdk"
 
 ## Cinder's backends.
 # LVM, Ceph, both or none. If CONFIGURE_STORAGE_LVM is set, then Cinder will be configured by default

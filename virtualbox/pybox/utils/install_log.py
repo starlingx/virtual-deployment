@@ -53,12 +53,13 @@ def init_logging(lab_name, log_path=None):
     # Create symbolic link to latest logs of this lab
     try:
         os.unlink(lab_log_path + "/latest")
-    except:  # pylint: disable=bare-except
+    except FileNotFoundError:
         pass
+
     os.symlink(LOG_DIR, lab_log_path + "/latest")
 
 
 def get_log_dir():
-    """This method returns the directory path of the current logging run."""
+    """This method returns the log directory"""
 
     return LOG_DIR

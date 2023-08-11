@@ -10,7 +10,6 @@ locking, rebooting, and installing a host. The module uses streamexpect library 
 facilitate stream parsing.
 """
 
-import time
 import streamexpect
 from consts.timeout import HostTimeout
 from utils import serial
@@ -28,14 +27,17 @@ def unlock_host(stream, hostname):
         - Unlock host
     """
 
-    LOG.info("#### Unlock %s", hostname)
-    serial.send_bytes(stream, f"system host-list | grep {hostname}", expect_prompt=False)
+    cmd = f"system host-list | grep {hostname}"
+    serial.send_bytes(stream, cmd, expect_prompt=False)
     try:
         serial.expect_bytes(stream, "locked")
     except streamexpect.ExpectTimeout:
         LOG.info("Host %s not locked", hostname)
         return 1
-    serial.send_bytes(stream, f"system host-unlock {hostname}", expect_prompt=False)
+
+    LOG.info("#### Unlock %s", hostname)
+    cmd = f"system host-unlock {hostname}"
+    serial.send_bytes(stream, cmd, expect_prompt=False)
     LOG.info("Unlocking %s", hostname)
     return None
 
@@ -51,14 +53,17 @@ def lock_host(stream, hostname):
         - Lock host
     """
 
-    LOG.info("Lock %s", hostname)
-    serial.send_bytes(stream, f"system host-list |grep {hostname}", expect_prompt=False)
+    cmd = f"system host-list |grep {hostname}"
+    serial.send_bytes(stream, cmd, expect_prompt=False)
     try:
         serial.expect_bytes(stream, "unlocked")
     except streamexpect.ExpectTimeout:
         LOG.info("Host %s not unlocked", hostname)
         return 1
-    serial.send_bytes(stream, f"system host-lock {hostname}", expect_prompt="keystone")
+
+    LOG.info("Lock %s", hostname)
+    cmd = f"system host-lock {hostname}"
+    serial.send_bytes(stream, cmd, expect_prompt="keystone")
     LOG.info("Locking %s", hostname)
     return None
 
@@ -72,7 +77,8 @@ def reboot_host(stream, hostname):
     """
 
     LOG.info("Rebooting %s", hostname)
-    serial.send_bytes(stream, f"system host-reboot {hostname}", expect_prompt=False)
+    cmd = f"system host-reboot {hostname}"
+    serial.send_bytes(stream, cmd, expect_prompt=False)
     serial.expect_bytes(stream, "rebooting", HostTimeout.REBOOT)
 
 
@@ -86,21 +92,16 @@ def install_host(stream, hostname, host_type, host_id):
         host_id(int): id to identify host
     """
 
-    time.sleep(10)
     LOG.info("Installing %s with id %s", hostname, host_id)
     if host_type == 'controller':
-        serial.send_bytes(stream,
-                          f"system host-update {host_id} personality=controller",
-                          expect_prompt=False)
+        cmd = f"system host-update {host_id} personality=controller"
+        serial.send_bytes(stream, cmd, expect_prompt=False)
     elif host_type == 'storage':
-        serial.send_bytes(stream,
-                          f"system host-update {host_id} personality=storage",
-                          expect_prompt=False)
+        cmd = f"system host-update {host_id} personality=storage"
+        serial.send_bytes(stream, cmd, expect_prompt=False)
     else:
-        serial.send_bytes(stream,
-                          f"system host-update {host_id} personality=compute hostname={hostname}",
-                          expect_prompt=False)
-    time.sleep(30)
+        cmd = f"system host-update {host_id} personality=compute hostname={hostname}"
+        serial.send_bytes(stream, cmd, expect_prompt=False)
 
 
 def disable_logout(stream):
@@ -111,7 +112,8 @@ def disable_logout(stream):
     """
 
     LOG.info('Disabling automatic logout')
-    serial.send_bytes(stream, "export TMOUT=0")
+    cmd = "export TMOUT=0"
+    serial.send_bytes(stream, cmd)
 
 
 def change_password(stream, username, password):
