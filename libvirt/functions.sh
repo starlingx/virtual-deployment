@@ -173,11 +173,11 @@ create_controller() {
             cp controller.xml ${DOMAIN_FILE}
         fi
         sed -i -e "
-            s,NAME,${CONTROLLER_NODE},
+            s,%NAME%,${CONTROLLER_NODE},
             s,%CPU%,${CPU},
             s,%MEM%,${MEM},
-            s,DISK0,${DISK_LOCATION}/${CONTROLLER_NODE}-0.img,
-            s,DISK1,${DISK_LOCATION}/${CONTROLLER_NODE}-1.img,
+            s,%DISK0%,${DISK_LOCATION}/${CONTROLLER_NODE}-0.img,
+            s,%DISK1%,${DISK_LOCATION}/${CONTROLLER_NODE}-1.img,
             s,%BR1%,${BRIDGE_INTERFACE}1,
             s,%BR2%,${BRIDGE_INTERFACE}2,
             s,%BR3%,${BRIDGE_INTERFACE}3,
@@ -187,14 +187,14 @@ create_controller() {
         sudo qemu-img create -f qcow2 ${DISK_LOCATION}/${CONTROLLER_NODE}-1.img 200G
         if ([ "$CONFIGURATION" == "simplex" ] || [ "$CONFIGURATION" == "duplex" ]); then
             sed -i -e "
-                s,DISK2,${DISK_LOCATION}/${CONTROLLER_NODE}-2.img,
+                s,%DISK2%,${DISK_LOCATION}/${CONTROLLER_NODE}-2.img,
             " ${DOMAIN_FILE}
             sudo qemu-img create -f qcow2 ${DISK_LOCATION}/${CONTROLLER_NODE}-2.img 200G
         fi
         if [ $i -eq 0 ]; then
-            sed -i -e "s,ISO,${ISOIMAGE}," ${DOMAIN_FILE}
+            sed -i -e "s,%ISO%,${ISOIMAGE}," ${DOMAIN_FILE}
         else
-            sed -i -e "s,ISO,," ${DOMAIN_FILE}
+            sed -i -e "s,%ISO%,," ${DOMAIN_FILE}
         fi
         sudo virsh define ${DOMAIN_FILE}
         if [ $i -eq 0 ]; then
@@ -267,11 +267,11 @@ create_node() {
     sudo qemu-img create -f qcow2 ${DISK_LOCATION}/${NODE}-1.img 200G
     cp ${IDENTITY}.xml ${DOMAIN_FILE}
     sed -i -e "
-        s,NAME,${NODE},
+        s,%NAME%,${NODE},
         s,%CPU%,${CPU},
         s,%MEM%,${MEM},
-        s,DISK0,${DISK_LOCATION}/${NODE}-0.img,;
-        s,DISK1,${DISK_LOCATION}/${NODE}-1.img,
+        s,%DISK0%,${DISK_LOCATION}/${NODE}-0.img,;
+        s,%DISK1%,${DISK_LOCATION}/${NODE}-1.img,
         s,%BR1%,${BRIDGE_INTERFACE}1,
         s,%BR2%,${BRIDGE_INTERFACE}2,
         s,%BR3%,${BRIDGE_INTERFACE}3,

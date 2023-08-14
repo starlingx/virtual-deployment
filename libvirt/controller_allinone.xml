@@ -1,5 +1,5 @@
 <domain type='kvm' id='164'>
-  <name>NAME</name>
+  <name>%NAME%</name>
   <memory unit='GiB'>%MEM%</memory>
   <currentMemory unit='GiB'>%MEM%</currentMemory>
   <vcpu placement='static'>%CPU%</vcpu>
@@ -28,26 +28,26 @@
     <emulator>/usr/bin/qemu-system-x86_64</emulator>
     <disk type='file' device='disk'>
       <driver name='qemu' type='qcow2'/>
-      <source file='DISK0'/>
+      <source file='%DISK0%'/>
       <backingStore/>
       <target dev='sda' bus='sata'/>
       <boot order='1'/>
     </disk>
     <disk type='file' device='disk'>
       <driver name='qemu' type='qcow2'/>
-      <source file='DISK1'/>
+      <source file='%DISK1%'/>
       <backingStore/>
       <target dev='sdb' bus='sata'/>
     </disk>
     <disk type='file' device='disk'>
       <driver name='qemu' type='qcow2'/>
-      <source file='DISK2'/>
+      <source file='%DISK2%'/>
       <backingStore/>
       <target dev='sdc' bus='sata'/>
     </disk>
     <disk type='file' device='cdrom'>
       <driver name='qemu' type='raw'/>
-      <source file='ISO'/>
+      <source file='%ISO%'/>
       <backingStore/>
       <target dev='sdd' bus='sata'/>
       <readonly/>
