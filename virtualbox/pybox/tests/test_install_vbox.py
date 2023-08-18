@@ -319,12 +319,12 @@ class DeleteLabTestCase(unittest.TestCase):
     mock_labname = "test_lab"
     mock_node_list = ["vm1", "vm2", "vm3"]
 
+    @patch("install_vbox.yes_no_prompt", return_value = True)
     @patch("install_vbox.vboxmanage")
     @patch("install_vbox.LOG")
     @patch("install_vbox.time")
-    @patch("install_vbox.input", return_value="y")
     def test_delete_lab_not_force(
-        self, mock_input, mock_time, mock_log, mock_vboxmanage
+        self, mock_time, mock_log, mock_vboxmanage, mock_prompt
     ):
         """
         Test delete_lab with force=False and user input 'y'
@@ -334,14 +334,13 @@ class DeleteLabTestCase(unittest.TestCase):
         mock_vboxmanage.get_all_vms.return_value = self.mock_node_list
 
         # Run
-        install_vbox.delete_lab(self.mock_labname, force=False)
+        install_vbox.delete_lab(self.mock_labname)
 
         # Assert
         mock_vboxmanage.get_all_vms.assert_called_once_with(self.mock_labname, option="vms")
-        mock_input.assert_called_once_with()
         mock_log.info.assert_has_calls([
             call("This will delete lab %s with vms: %s", self.mock_labname, self.mock_node_list),
-            call("Continue? (y/N)"),
+            #call("Continue? (y/N)"),
             call("#### Deleting lab %s.", self.mock_labname),
             call("VMs in lab: %s.", self.mock_node_list),
         ])
@@ -349,11 +348,11 @@ class DeleteLabTestCase(unittest.TestCase):
         mock_time.sleep.assert_called_once_with(2)
         mock_vboxmanage.vboxmanage_deletevms.assert_called_once_with(self.mock_node_list)
 
+    @patch("install_vbox.yes_no_prompt", return_value = False)
     @patch("install_vbox.LOG")
     @patch("install_vbox.vboxmanage")
-    @patch("install_vbox.input", return_value="n")
     def test_delete_lab_not_force_abort(
-        self, mock_input, mock_vboxmanage, mock_log
+        self, mock_vboxmanage, mock_log, mock_prompt
     ):
         """
         Test delete_lab with force=False and user input 'n'
@@ -361,20 +360,21 @@ class DeleteLabTestCase(unittest.TestCase):
 
         # Setup
         mock_vboxmanage.get_all_vms.return_value = self.mock_node_list
+        mock_vboxmanage.y = False
 
         # Run
         with self.assertRaises(SystemExit):
-            install_vbox.delete_lab(self.mock_labname, force=False)
+            install_vbox.delete_lab(self.mock_labname)
 
         # Assert
-        mock_input.assert_called_once_with()
         mock_log.info.assert_called_with("Aborting!")
 
+    @patch("install_vbox.yes_no_prompt", return_value = True)
     @patch("install_vbox.vboxmanage")
     @patch("install_vbox.LOG")
     @patch("install_vbox.time")
     def test_delete_lab_force(
-        self, mock_time, mock_log, mock_vboxmanage
+        self, mock_time, mock_log, mock_vboxmanage, mock_prompt
     ):
         """
         Test delete_lab with force=True
@@ -384,7 +384,7 @@ class DeleteLabTestCase(unittest.TestCase):
         mock_vboxmanage.get_all_vms.return_value = self.mock_node_list
 
         # Run
-        install_vbox.delete_lab(self.mock_labname, force=True)
+        install_vbox.delete_lab(self.mock_labname)
 
         # Assert
         mock_vboxmanage.get_all_vms.assert_called_once_with(self.mock_labname, option="vms")

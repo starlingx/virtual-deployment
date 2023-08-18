@@ -811,9 +811,9 @@ def vboxmanage_getrulename(network, local_port):
     """
 
     # List information about all nat networks in VirtualBox
-    cmd = ["vboxmanage", "list", "natnets"]
+    cmd = ["vboxmanage", "list", "natnets", "--long"]
     result = subprocess.check_output(cmd, stderr=subprocess.STDOUT)
-    natpattern = r"NetworkName:(.*?)loopback mappings \(ipv4\)"
+    natpattern = r"Name:(.*?)loopback mappings \(ipv4\)"
     natnetworks = re.findall(natpattern,result.decode(),re.DOTALL)
 
     # Get the rule name of the given local port in the given natnetwork

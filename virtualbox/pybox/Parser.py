@@ -314,6 +314,11 @@ def parse_networking(parser: ArgumentParser):
                         """,
                         type=str,
                         default='32000')
+    parser.add_argument("--y", "--yes-to-all", help=
+                        """
+                        Automatically answers all yes/no prompts with yes.
+                        """,
+                        action='store_true')
 
 
 def parse_custom_scripts(parser: ArgumentParser):
@@ -380,11 +385,6 @@ def parse_other(parser: ArgumentParser):
                         Base directory to store logs.
                         """,
                         type=str)
-    parser.add_argument("--force-delete-lab", help=
-                        """
-                        Don't ask for confirmation when deleting a lab.
-                        """,
-                        action='store_true')
     parser.add_argument("--snapshot", help=
                         """
                         Take snapshot at different stages when the lab is installed.
