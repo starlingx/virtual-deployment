@@ -238,7 +238,7 @@ def install_controller_0(cont0_stream, menu_select_dict, network_dict):
     )
 
 
-def delete_lab(labname, force=False):
+def delete_lab(labname):
     """
     This allows for the deletion of an existing lab.
     """
@@ -246,17 +246,14 @@ def delete_lab(labname, force=False):
     node_list = vboxmanage.get_all_vms(labname, option="vms")
 
     if len(node_list) != 0:
-        if not force:
-            LOG.info("This will delete lab %s with vms: %s", labname, node_list)
-            LOG.info("Continue? (y/N)")
-            while True:
-                choice = input().lower()
-                if choice == 'y':
-                    break
-                LOG.info("Aborting!")
-                sys.exit(1)
-        LOG.info("#### Deleting lab %s.", labname)
-        LOG.info("VMs in lab: %s.", node_list)
+        LOG.info("This will delete lab %s with vms: %s", labname, node_list)
+        #LOG.info("Continue? (y/N)")
+        if yes_no_prompt("Delete lab?"):
+            LOG.info("#### Deleting lab %s.", labname)
+            LOG.info("VMs in lab: %s.", node_list)
+        else:
+            LOG.info("Aborting!")
+            sys.exit(1)
         vboxmanage.vboxmanage_controlvms(node_list, "poweroff")
         time.sleep(2)
         vboxmanage.vboxmanage_deletevms(node_list)
@@ -275,6 +272,25 @@ def get_disk_sizes(comma_list):
             raise ValueError("Disk sizes must be a comma separated list of positive integers.")
     return sizes
 
+
+def yes_no_prompt(message):
+    """
+    Creates a yes/no prompt to be answered by user.
+    Uses forced yes-to-all parameter
+
+    Args:
+        message (str): Message to be displayed
+    
+    Returns:
+        Answer to the prompt(bool)
+    """
+    if V_BOX_OPTIONS.y == True:
+        return True
+    LOG.info("%s (y/n)",message)
+    choice = input().lower()
+    if choice == 'y':
+        return True
+    return False
 
 def create_port_forward(hostname, network, local_port, guest_port, guest_ip):
     """
@@ -307,15 +323,15 @@ def create_port_forward(hostname, network, local_port, guest_port, guest_ip):
             local_port,
             rule_name)
 
-        LOG.info("Rewrite rule? (y/n)")
-        choice = input().lower()
-        if choice == 'y':
+        if yes_no_prompt("Rewrite rule?"):
+            LOG.info("Rewriting portforwarding rule...")
             vboxmanage.vboxmanage_deleteportforward(rule_name, network)
             vboxmanage.vboxmanage_addportforward(
                 hostname, local_port, guest_ip, guest_port, network
             )
         else:
             LOG.info("Ignoring the creation of the port-forward rule and continuing installation!")
+        
 
 
 # pylint: disable=too-many-locals, too-many-branches, too-many-statements
@@ -1019,7 +1035,7 @@ def stage_create_lab():
     using `vboxoptions`.
     """
 
-    delete_lab(V_BOX_OPTIONS.labname, V_BOX_OPTIONS.force_delete_lab)
+    delete_lab(V_BOX_OPTIONS.labname)
     create_lab(V_BOX_OPTIONS)
 
 
@@ -2174,10 +2190,14 @@ def load_config():
     if V_BOX_OPTIONS.vboxnet_ip is None:
         V_BOX_OPTIONS.vboxnet_ip = OAM_CONFIG[0]['ip']
 
+    if V_BOX_OPTIONS.y is None:
+        V_BOX_OPTIONS.y=False
+
     if V_BOX_OPTIONS.hostiocache:
         V_BOX_OPTIONS.hostiocache = 'on'
     else:
         V_BOX_OPTIONS.hostiocache = 'off'
+
     if V_BOX_OPTIONS.lab_setup_conf is None:
         V_BOX_OPTIONS.lab_setup_conf = {"~/lab_setup.conf"}
     else:
