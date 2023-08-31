@@ -314,7 +314,7 @@ def parse_networking(parser: ArgumentParser):
                         """,
                         type=str,
                         default='32000')
-    parser.add_argument("--y", "--yes-to-all", help=
+    parser.add_argument("-y", "--yes-to-all", help=
                         """
                         Automatically answers all yes/no prompts with yes.
                         """,
