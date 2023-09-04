@@ -208,7 +208,7 @@ def install_controller_0(cont0_stream, menu_select_dict, network_dict):
             "login:",
             timeout=HostTimeout.INSTALL)
     except Exception as exception:  # pylint: disable=E0012, W0703
-        LOG.info("Connection failed for controller-0 with %s", exception)
+        LOG.exception("Connection failed for controller-0 with %s", exception)
         # Sometimes we get UnicodeDecodeError exception due to the output
         # of installation. So try one more time maybe
         LOG.info("So ignore the exception and wait for controller-0 to be installed again.")
@@ -246,7 +246,7 @@ def delete_lab(labname):
     node_list = vboxmanage.get_all_vms(labname, option="vms")
 
     if len(node_list) != 0:
-        LOG.info("This will delete lab %s with vms: %s", labname, node_list)
+        LOG.warning("This will delete lab %s with vms: %s", labname, node_list)
         #LOG.info("Continue? (y/N)")
         if yes_no_prompt("Delete lab?"):
             LOG.info("#### Deleting lab %s.", labname)
@@ -268,7 +268,7 @@ def get_disk_sizes(comma_list):
     for size in sizes:
         val = int(size)
         if val < 0:
-            LOG.info("Disk sizes must be a comma separated list of positive integers.")
+            LOG.error("Disk sizes must be a comma separated list of positive integers.")
             raise ValueError("Disk sizes must be a comma separated list of positive integers.")
     return sizes
 
@@ -313,13 +313,13 @@ def create_port_forward(hostname, network, local_port, guest_port, guest_ip):
         ):
         rule_name = vboxmanage.vboxmanage_getrulename(network, local_port)
         if not rule_name:
-            LOG.info(
+            LOG.critical(
                 "Could not add a port-forwarding rule using port %s, "
                 "and could not find any rule already using it. "
                 "Check the Nat Network and/or local port.", local_port)
-            LOG.info("Aborting!")
+            LOG.error("Aborting!")
             sys.exit(1)
-        LOG.info(
+        LOG.warning(
             "Trying to create a port-forwarding rule with port: %s, "
             "but it is already in use with rule name: %s",
             local_port,
@@ -706,7 +706,7 @@ def wait_for_hosts(
     start_time = time.time()
     while hostnames:
         if (time.time() - start_time) > HostTimeout.HOST_INSTALL:
-            LOG.info("VMs not booted in %s, aborting: %s", timeout, hostnames)
+            LOG.error("VMs not booted in %s, aborting: %s", timeout, hostnames)
             raise TimeoutError(f"VMs failed to go {status}!")
         # Get host list
         host_statuses, _, _ = run_ssh_cmd(
@@ -719,7 +719,7 @@ def wait_for_hosts(
                 if host in host_status and status in host_status:
                     hostnames.remove(host)
         if hostnames:
-            LOG.info("Hosts not %s: %s", status, hostnames)
+            LOG.warning("Hosts not %s: %s", status, hostnames)
             LOG.info("Waiting %s sec before re-checking host status.", interval)
             time.sleep(interval)
 
@@ -815,7 +815,7 @@ def set_serial_prompt_mode(stream, mode):
         if serial.expect_bytes(stream, "ogin:", fail_ok=True, timeout=4):
             serial.send_bytes(stream, "exit\n", expect_prompt=False)
             if serial.expect_bytes(stream, "ogin:", fail_ok=True, timeout=4):
-                LOG.info("Expected login prompt, connect to console" \
+                LOG.error("Expected login prompt, connect to console" \
                          "stop any running processes and log out.")
                 raise RuntimeError("Failure getting login prompt on serial console!")
         serial.send_bytes(
@@ -863,7 +863,7 @@ def serial_prompt_mode(mode):
             try:
                 set_serial_prompt_mode(kwargs['stream'], mode)
             except:  # pylint: disable=bare-except
-                LOG.info("Serial console login as '%s' failed. Retrying once.", mode)
+                LOG.warning("Serial console login as '%s' failed. Retrying once.", mode)
                 set_serial_prompt_mode(kwargs['stream'], mode)
             return func(*args, **kwargs)
 
@@ -1199,7 +1199,7 @@ def stage_rsync_config():
     """
 
     if not V_BOX_OPTIONS.config_files_dir and not V_BOX_OPTIONS.config_files_dir_dont_follow_links:
-        LOG.info("No rsync done! Please set config-files-dir "
+        LOG.warning("No rsync done! Please set config-files-dir "
                  "and/or config-files-dir-dont-follow-links")
         return
 
@@ -1268,7 +1268,7 @@ def _run_lab_setup(ssh_client):
 
     if exitcode != 0:
         msg = f"Lab setup failed, expecting exit code of 0 but got {exitcode}."
-        LOG.info(msg)
+        LOG.error(msg)
         raise RuntimeError(msg)
 
 
@@ -1866,7 +1866,7 @@ def get_custom_script_options(options_list):
     not_allowed = ['\n', ' ', '*']
     for char in not_allowed:
         if char in options_list:
-            LOG.info("Char '%s' not allowed in options list: %s.", char, options_list)
+            LOG.error("Char '%s' not allowed in options list: %s.", char, options_list)
             raise TypeError("Char not allowed in options_list")
 
     # get options
@@ -2579,8 +2579,8 @@ if __name__ == "__main__":
             if stage not in AVAILABLE_STAGES:
                 invalid_stages.append(stage)
             if invalid_stages:
-                LOG.info("Following custom stages are not supported: %s.\n\
-                         Choose from: %s", invalid_stages, AVAILABLE_STAGES)
+                LOG.warning("Following custom stages are not supported: %s.\n" \
+                         "Choose from: %s", invalid_stages, AVAILABLE_STAGES)
                 sys.exit(1)
     else:
         # List all stages between 'from-stage' to 'to-stage'
@@ -2629,7 +2629,7 @@ if __name__ == "__main__":
         except Exception as stg_exc:
             stg_duration = time.time() - stg_start_time
             kpi.set_kpi_metric(stage, stg_duration)
-            LOG.info("INSTALL FAILED, ABORTING!")
+            LOG.error("INSTALL FAILED, ABORTING!")
             kpi.print_kpi_metrics()
             LOG.info("Exception details: %s", repr(stg_exc))
             raise

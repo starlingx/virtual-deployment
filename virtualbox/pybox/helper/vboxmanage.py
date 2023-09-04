@@ -865,7 +865,7 @@ def vboxmanage_addportforward(rule_name, local_port, guest_ip, guest_port, netwo
     try:
         subprocess.check_output(cmd, stderr=subprocess.STDOUT)
     except subprocess.CalledProcessError:
-        LOG.info("Error while trying to create port-forwarding rule. Continuing installation!")
+        LOG.error("Error while trying to create port-forwarding rule. Continuing installation!")
         return False
     return True
 
@@ -900,4 +900,4 @@ def vboxmanage_deleteportforward(rule_name, network):
     try:
         subprocess.check_output(cmd, stderr=subprocess.STDOUT)
     except subprocess.CalledProcessError:
-        LOG.info("Error while trying to delete port-forwarding rule. Continuing installation!")
+        LOG.error("Error while trying to delete port-forwarding rule. Continuing installation!")

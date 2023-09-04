@@ -45,7 +45,8 @@ class CreateportforwardTestCase(unittest.TestCase):
     @patch("helper.vboxmanage.vboxmanage_addportforward")
     @patch("helper.vboxmanage.vboxmanage_deleteportforward", return_value=None)
     @patch('utils.install_log.LOG.info')
-    def test_rewrite_rule_yes_to_all(self, mock_log, mock_deleteport, mock_addport, mock_getrule, mock_v_box_options):
+    @patch('utils.install_log.LOG.warning')
+    def test_rewrite_rule_yes_to_all(self, mock_warning, mock_info,  mock_deleteport, mock_addport, mock_getrule, mock_v_box_options):
         """
         Test create_port_forward method that fails to create rule and the installer was called with --y (yes to all) as an argument
         """
@@ -59,9 +60,9 @@ class CreateportforwardTestCase(unittest.TestCase):
         result = create_port_forward(self.hostname, self.network, self.local_port, self.guest_port, self.guest_ip)
 
         # Assert
-        mock_log.assert_any_call(
+        mock_warning.assert_any_call(
             "Trying to create a port-forwarding rule with port: %s, but it is already in use with rule name: %s", "8080", "Rule1")
-        mock_log.assert_any_call("Rewriting portforwarding rule...")
+        mock_info.assert_any_call("Rewriting portforwarding rule...")
         mock_getrule.assert_called_once_with('NatNetwork', '8080')
         mock_deleteport.assert_called_once_with('Rule1', 'NatNetwork')
         mock_addport.assert_called_with('TestVM', '8080', '10.10.10.1', '80', 'NatNetwork')
@@ -72,7 +73,7 @@ class CreateportforwardTestCase(unittest.TestCase):
     @patch("helper.vboxmanage.vboxmanage_getrulename")
     @patch("helper.vboxmanage.vboxmanage_addportforward")
     @patch("helper.vboxmanage.vboxmanage_deleteportforward", return_value=None)
-    @patch('utils.install_log.LOG.info')
+    @patch('utils.install_log.LOG.warning')
     def test_rewrite_rule(self, mock_log, mock_deleteport, mock_addport, mock_getrule, mock_y_n_prompt):
         """
         Test create_port_forward method that fails to create rule and the user input 'y' to rewrite the existing rule
@@ -99,7 +100,8 @@ class CreateportforwardTestCase(unittest.TestCase):
     @patch("helper.vboxmanage.vboxmanage_getrulename")
     @patch("helper.vboxmanage.vboxmanage_addportforward")
     @patch('utils.install_log.LOG.info')
-    def test_dont_rewrite_rule(self, mock_log, mock_addport, mock_getrule,mock_y_n_prompt):
+    @patch('utils.install_log.LOG.warning')
+    def test_dont_rewrite_rule(self, mock_warning, mock_info, mock_addport, mock_getrule,mock_y_n_prompt):
         """
         Test create_port_forward method that fails to create rule and the user input 'n' to rewrite the existing rule
         """
@@ -113,9 +115,9 @@ class CreateportforwardTestCase(unittest.TestCase):
         result = create_port_forward(self.hostname, self.network, self.local_port, self.guest_port, self.guest_ip)
 
         # Assert
-        mock_log.assert_any_call(
+        mock_warning.assert_any_call(
             "Trying to create a port-forwarding rule with port: %s, but it is already in use with rule name: %s", "8080", "Rule1")
-        mock_log.assert_any_call("Ignoring the creation of the port-forward rule and continuing installation!")
+        mock_info.assert_any_call("Ignoring the creation of the port-forward rule and continuing installation!")
 
         mock_getrule.assert_called_once_with('NatNetwork', '8080')
         mock_addport.assert_called_once_with('TestVM', '8080', '10.10.10.1', '80', 'NatNetwork')
@@ -124,9 +126,10 @@ class CreateportforwardTestCase(unittest.TestCase):
 
     @patch("helper.vboxmanage.vboxmanage_getrulename")
     @patch("helper.vboxmanage.vboxmanage_addportforward")
-    @patch('utils.install_log.LOG.info')
+    @patch('utils.install_log.LOG.error')
+    @patch('utils.install_log.LOG.critical')
     @patch("sys.exit")
-    def test_norule(self, mock_exit, mock_log, mock_addport, mock_getrule):
+    def test_norule(self, mock_exit, mock_critical, mock_error, mock_addport, mock_getrule):
         """
         Test create_port_forward method that fails to create rule and no existing rule is found
         """
@@ -144,9 +147,9 @@ class CreateportforwardTestCase(unittest.TestCase):
         # Assert
         self.assertEqual(cm.exception.code, 1)
 
-        mock_log.assert_any_call(
+        mock_critical.assert_any_call(
             "Could not add a port-forwarding rule using port %s, and could not find any rule already using it. Check the Nat Network and/or local port.", "8080")
-        mock_log.assert_any_call("Aborting!")
+        mock_error.assert_any_call("Aborting!")
 
 
 if __name__ == '__main__':

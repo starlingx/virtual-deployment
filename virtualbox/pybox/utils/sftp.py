@@ -45,7 +45,7 @@ def sftp_send(source, destination, client_dict):
             sftp_client = ssh_client.open_sftp()
             retry = 8
         except Exception:  # pylint: disable=W0703
-            LOG.info("******* try again")
+            LOG.warning("******* try again")
             retry += 1
             LOG.info("Waiting 10s")
             time.sleep(10)

@@ -282,13 +282,14 @@ class InstallController0TestCase(unittest.TestCase):
         )
 
     @patch("serial.LOG.info")
+    @patch("serial.LOG.exception")
     @patch("install_vbox.serial")
     @patch("install_vbox.host_helper")
     @patch("install_vbox.time")
     @patch("install_vbox.menu_selector")
     @patch("install_vbox.setup_networking")
     def test_install_controller_0_exception(
-        self, mock_setup_networking, mock_menu_selector, mock_time, mock_host_helper, mock_serial, mock_log_info
+        self, mock_setup_networking, mock_menu_selector, mock_time, mock_host_helper, mock_serial, mock_log_exception, mock_log_info
     ):
         """
         Test install_controller_0 when an exception occurs during login
@@ -308,7 +309,8 @@ class InstallController0TestCase(unittest.TestCase):
         mock_setup_networking.assert_called_once()
         mock_host_helper.change_password.assert_called_once()
         mock_host_helper.disable_logout.assert_called_once()
-        self.assertEqual(mock_log_info.call_count, 4)
+        self.assertEqual(mock_log_info.call_count, 3)
+        self.assertEqual(mock_log_exception.call_count, 1)
 
 
 class DeleteLabTestCase(unittest.TestCase):
@@ -339,11 +341,12 @@ class DeleteLabTestCase(unittest.TestCase):
         # Assert
         mock_vboxmanage.get_all_vms.assert_called_once_with(self.mock_labname, option="vms")
         mock_log.info.assert_has_calls([
-            call("This will delete lab %s with vms: %s", self.mock_labname, self.mock_node_list),
             #call("Continue? (y/N)"),
             call("#### Deleting lab %s.", self.mock_labname),
             call("VMs in lab: %s.", self.mock_node_list),
         ])
+        mock_log.warning.assert_called_once_with(
+            "This will delete lab %s with vms: %s", self.mock_labname, self.mock_node_list)
         mock_vboxmanage.vboxmanage_controlvms.assert_called_once_with(self.mock_node_list, "poweroff")
         mock_time.sleep.assert_called_once_with(2)
         mock_vboxmanage.vboxmanage_deletevms.assert_called_once_with(self.mock_node_list)
@@ -430,7 +433,7 @@ class GetDiskSizesTestCase(unittest.TestCase):
             install_vbox.get_disk_sizes(invalid_input)
 
         self.assertTrue("Disk sizes must be a comma separated list of positive integers." in str(context.exception))
-        mock_log.info.assert_called_once_with("Disk sizes must be a comma separated list of positive integers.")
+        mock_log.error.assert_called_once_with("Disk sizes must be a comma separated list of positive integers.")
 
 
 class TestCreateLab(unittest.TestCase):

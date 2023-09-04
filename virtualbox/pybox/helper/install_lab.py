@@ -53,7 +53,7 @@ def config_controller(stream, password):
     serial.send_bytes(stream, cmd, expect_prompt=False, log=False)
     ret = serial.expect_bytes(stream, "[0]", timeout=HostTimeout.NORMAL_OP, log=False)
     if ret != 0:
-        LOG.info("Configuration failed. Exiting installer.")
+        LOG.error("Configuration failed. Exiting installer.")
         raise SystemExit("Configcontroller failed")
     LOG.info("Successful bootstrap ansible playbook execution")
 
