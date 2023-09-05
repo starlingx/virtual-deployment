@@ -78,7 +78,7 @@ class GetAllVmsTestCase(unittest.TestCase):
         labname = "lab1"
         mock_list.return_value = [
             b'"lab1-controller-0" {2f7f1b1c-40fe-4063-8182-ece45bbe229d}',
-            b'"lab1-compute-0" {1f7a1a1a-30ee-4062-8182-edc45bbe239d}',
+            b'"lab1-worker-0" {1f7a1a1a-30ee-4062-8182-edc45bbe239d}',
             b'"lab1-storage-0" {1f6a1a1b-30ee-4071-8182-edd45bbe239d}',
             b'"not-matching-vm" {2f7f1b1c-40fe-4063-8182-ece45bbe229d}'
         ]
@@ -91,7 +91,7 @@ class GetAllVmsTestCase(unittest.TestCase):
         mock_list.assert_called_once_with("vms")
         expected_vms = [
             '"lab1-controller-0" {2f7f1b1c-40fe-4063-8182-ece45bbe229d}',
-            '"lab1-compute-0" {1f7a1a1a-30ee-4062-8182-edc45bbe239d}',
+            '"lab1-worker-0" {1f7a1a1a-30ee-4062-8182-edc45bbe239d}',
             '"lab1-storage-0" {1f6a1a1b-30ee-4071-8182-edd45bbe239d}',
         ]
         self.assertCountEqual(vms, expected_vms)

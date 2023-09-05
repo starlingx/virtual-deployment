@@ -12,7 +12,7 @@ to virtual machines in a lab environment.
 Classes:
 - `Subnets`: A class containing dictionaries for IPv4 and IPv6 subnets.
 - `NICs`: A class containing dictionaries for NIC configurations of different types of
-nodes in the virtual environment, such as `CONTROLLER`, `COMPUTE`, and `STORAGE`.
+nodes in the virtual environment, such as `CONTROLLER`, `WORKER`, and `STORAGE`.
 - `OAM`: A class containing an IP address and netmask for the out-of-band management (OAM) network.
 - `Serial`: A class containing configurations for the serial ports.
 
@@ -40,7 +40,7 @@ class Subnets:
 
 class NICs:
     """The `NICs` class contains dictionaries for NIC configurations of different types
-    of nodes in the virtual environment, such as `CONTROLLER`, `COMPUTE`, and `STORAGE`."""
+    of nodes in the virtual environment, such as `CONTROLLER`, `WORKER`, and `STORAGE`."""
 
     if platform in ("win32", "win64"):
         CONTROLLER = {
@@ -107,8 +107,8 @@ class NICs:
             },
         }
 
-    COMPUTE = {
-        "node_type": "compute",
+    WORKER = {
+        "node_type": "worker",
         "1": {
             "nic": "intnet",
             "intnet": "intnet-unused1",
