@@ -126,12 +126,6 @@ def parse_setup_config(parser: ArgumentParser):
                         """,
                         type=str, choices=['serial', 'graphical'],
                         default='serial')
-    parser.add_argument("--username", help=
-                        """
-                        Username. default is 'sysadmin'
-                        """,
-                        type=str,
-                        default="sysadmin")
     parser.add_argument("--password", help=
                         """
                         admin password

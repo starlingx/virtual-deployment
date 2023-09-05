@@ -32,6 +32,7 @@ from helper.install_lab import exec_cmd, fault_tolerant
 from consts.node import Nodes
 from consts.networking import NICs, OAM, MGMT, Serial
 from consts.timeout import HostTimeout
+from consts import env
 
 from Parser import handle_args
 
@@ -2183,6 +2184,8 @@ def load_config():
 
     global V_BOX_OPTIONS  # pylint: disable=global-statement
     V_BOX_OPTIONS = handle_args().parse_args()
+
+    V_BOX_OPTIONS.username = env.USERNAME
 
     if V_BOX_OPTIONS.sysadmin_password is None:
         V_BOX_OPTIONS.sysadmin_password = V_BOX_OPTIONS.password
