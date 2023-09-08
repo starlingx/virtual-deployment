@@ -8,11 +8,11 @@ This module contains the HostTimeout class, which provides timeout values (in se
 for various operations on a host.
 """
 
-class HostTimeout: #pylint: disable=too-few-public-methods
-    """The `HostTimeout` class provides timeout values (in seconds) for various
-    operations on a host."""
+# pylint: disable=R0903
 
-    CONTROLLER_UNLOCK = 3600+1800
+
+class HostTimeout:
+    CONTROLLER_UNLOCK = 3600 + 1800
     REBOOT = 900
     INSTALL = 3600
     LAB_INSTALL = 3600
