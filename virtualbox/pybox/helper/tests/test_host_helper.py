@@ -175,13 +175,13 @@ class InstallHostTestCase(unittest.TestCase):
                                                        expect_prompt=False)
 
     @patch("host_helper.serial")
-    def test_install_host_compute(self, mock_serial):
+    def test_install_host_worker(self, mock_serial):
         """
-        Test install_host for compute type host
+        Test install_host for worker type host
         """
 
         # Setup
-        mock_host_type = "compute"
+        mock_host_type = "worker"
 
         # Run
         host_helper.install_host(self.mock_stream, self.mock_hostname, mock_host_type, self.mock_host_id)
@@ -189,7 +189,7 @@ class InstallHostTestCase(unittest.TestCase):
         # Assert
         mock_serial.send_bytes.assert_called_once_with(
             self.mock_stream,
-            f"system host-update {self.mock_host_id} personality=compute hostname={self.mock_hostname}",
+            f"system host-update {self.mock_host_id} personality=worker hostname={self.mock_hostname}",
             expect_prompt=False)
 
 

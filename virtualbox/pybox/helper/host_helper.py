@@ -88,7 +88,7 @@ def install_host(stream, hostname, host_type, host_id):
     Args:
         stream(stream): Stream to cont0
         hostname(str): Name of host
-        host_type(str): Type of host being installed e.g. 'storage' or 'compute'
+        host_type(str): Type of host being installed e.g. 'storage' or 'worker'
         host_id(int): id to identify host
     """
 
@@ -100,7 +100,7 @@ def install_host(stream, hostname, host_type, host_id):
         cmd = f"system host-update {host_id} personality=storage"
         serial.send_bytes(stream, cmd, expect_prompt=False)
     else:
-        cmd = f"system host-update {host_id} personality=compute hostname={hostname}"
+        cmd = f"system host-update {host_id} personality=worker hostname={hostname}"
         serial.send_bytes(stream, cmd, expect_prompt=False)
 
 

@@ -73,7 +73,7 @@ def get_all_vms(labname, option="vms"):
     # Reduce the number of VMs we query
     for item in vm_list:
         if labname.encode("utf-8") in item and (
-            b"controller-" in item or b"compute-" in item or b"storage-" in item
+            b"controller-" in item or b"worker-" in item or b"storage-" in item
         ):
             initial_node_list.append(item.decode("utf-8"))
 

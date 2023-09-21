@@ -5,7 +5,7 @@
 
 """
 This module contains dictionaries for different types of nodes in a virtual environment,
-such as CONTROLLER_CEPH, CONTROLLER_LVM, CONTROLLER_AIO, COMPUTE, and STORAGE.
+such as CONTROLLER_CEPH, CONTROLLER_LVM, CONTROLLER_AIO, WORKER, and STORAGE.
 """
 
 class Nodes: #pylint: disable=too-few-public-methods
@@ -57,8 +57,8 @@ class Nodes: #pylint: disable=too-few-public-methods
         }
     }
 
-    COMPUTE = {
-        'node_type': 'compute',
+    WORKER = {
+        'node_type': 'worker',
         'memory': 8192,
         'cpus': 3,
         'disks': {
