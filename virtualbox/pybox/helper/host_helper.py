@@ -32,7 +32,7 @@ def unlock_host(stream, hostname):
     try:
         serial.expect_bytes(stream, "locked")
     except streamexpect.ExpectTimeout:
-        LOG.info("Host %s not locked", hostname)
+        LOG.error("Host %s not locked", hostname)
         return 1
 
     LOG.info("#### Unlock %s", hostname)
@@ -58,7 +58,7 @@ def lock_host(stream, hostname):
     try:
         serial.expect_bytes(stream, "unlocked")
     except streamexpect.ExpectTimeout:
-        LOG.info("Host %s not unlocked", hostname)
+        LOG.error("Host %s not unlocked", hostname)
         return 1
 
     LOG.info("Lock %s", hostname)

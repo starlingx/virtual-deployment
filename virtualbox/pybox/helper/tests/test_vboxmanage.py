@@ -1352,7 +1352,8 @@ class VboxmanageAddportforwardTestCase(unittest.TestCase):
 
     @patch('subprocess.check_output')
     @patch('utils.install_log.LOG.info')
-    def test_vboxmanage_addportforward_error(self, mock_log, mock_check_output):
+    @patch('utils.install_log.LOG.error')
+    def test_vboxmanage_addportforward_error(self, mock_error, mock_info, mock_check_output):
         """
         Test vboxmanage_addportforward method with error
         """
@@ -1365,9 +1366,9 @@ class VboxmanageAddportforwardTestCase(unittest.TestCase):
                                            self.network)
 
         # Assert
-        mock_log.assert_any_call(
+        mock_info.assert_any_call(
             "Creating port-forwarding rule to: %s", "rule1:tcp:[]:8080:[10.10.10.1]:80")
-        mock_log.assert_any_call(
+        mock_error.assert_any_call(
             "Error while trying to create port-forwarding rule. Continuing installation!")
 
         mock_check_output.assert_called_once_with([
@@ -1429,7 +1430,8 @@ class VboxmanageDeleteportforwardTestCase(unittest.TestCase):
 
     @patch('subprocess.check_output')
     @patch('utils.install_log.LOG.info')
-    def test_vboxmanage_deleteportforward_error(self, mock_log, mock_check_output):
+    @patch('utils.install_log.LOG.error')
+    def test_vboxmanage_deleteportforward_error(self, mock_error, mock_info, mock_check_output):
         """
         Test vboxmanage_deleteportforward method with error
         """
@@ -1441,9 +1443,9 @@ class VboxmanageDeleteportforwardTestCase(unittest.TestCase):
         result = vboxmanage.vboxmanage_deleteportforward(self.rule_name, self.network)
 
         # Assert
-        mock_log.assert_any_call(
+        mock_info.assert_any_call(
             "Removing previous forwarding rule '%s' from NAT network '%s'", "rule1", "NatNetwork")
-        mock_log.assert_any_call(
+        mock_error.assert_any_call(
             "Error while trying to delete port-forwarding rule. Continuing installation!")
 
         mock_check_output.assert_called_once_with([
