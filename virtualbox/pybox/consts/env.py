@@ -15,6 +15,8 @@ import os
 
 user = getpass.getuser()
 
+USERNAME = "sysadmin"
+
 if platform in ("win32", "win64"):
     LOGPATH = "C:\\Temp\\pybox_logs"
 else:
