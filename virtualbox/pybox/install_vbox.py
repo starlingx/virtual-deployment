@@ -1345,18 +1345,6 @@ def stage_setup_controller_0(ssh_client):
             commands,
             timeout=HostTimeout.NORMAL_OP
         )
-
-        LOG.info("#### Configure platform memory allocation")
-        if V_BOX_OPTIONS.setup_type in [AIO_SX, AIO_DX]:
-            commands = [
-                r'system host-memory-show controller-0 0;',
-                r'system host-memory-modify controller-0 0 -m 11200;',
-            ]
-        run_ssh_cmd_list(
-            ssh_client,
-            commands,
-            timeout=HostTimeout.NORMAL_OP
-        )
     except:
         LOG.error("Failed stage: %s", STG_SETUP_CONTROLLER_0)
         raise
@@ -1548,17 +1536,6 @@ def stage_setup_controller_1(ssh_client):
                 commands,
                 timeout=HostTimeout.NORMAL_OP
             )
-        LOG.info("#### Configure platform memory allocation")
-        if V_BOX_OPTIONS.setup_type in [AIO_SX, AIO_DX]:
-            commands = [
-                r'system host-memory-show controller-1 0;',
-                r'system host-memory-modify controller-1 0 -m 11200;',
-            ]
-        run_ssh_cmd_list(
-            ssh_client,
-            commands,
-            timeout=HostTimeout.NORMAL_OP
-        )
     except:
         LOG.error("Failed stage: %s", STG_SETUP_CONTROLLER_1)
         raise
