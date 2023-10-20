@@ -1,0 +1,2 @@
+class InvalidSSHConnection(Exception):
+    pass
