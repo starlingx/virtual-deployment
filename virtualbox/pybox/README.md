@@ -153,7 +153,7 @@ will be configured and used.
     ```
 
 6. Now you're ready to run the script. From the `/virtualbox/pybox`
-folder, do (remember to change the password on the below command before 
+folder, do (remember to change the password on the below command before
 running it):
 
     ```shell

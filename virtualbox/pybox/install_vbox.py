@@ -284,7 +284,7 @@ def yes_no_prompt(message):
 
     Args:
         message (str): Message to be displayed
-    
+
     Returns:
         Answer to the prompt(bool)
     """
@@ -369,6 +369,19 @@ def create_lab(m_vboxoptions):
         for node_id in range(0, m_vboxoptions.storages):
             node_name = m_vboxoptions.labname + f"-storage-{node_id}"
             nodes_list.append(node_name)
+
+    if m_vboxoptions.vboxnet_name != None and m_vboxoptions.vboxnet_type == "nat":
+        LOG.info('Creating NatNetwork named "%s"', m_vboxoptions.vboxnet_name)
+        try:
+            return_nat = vboxmanage.vboxmanage_createnatnet(m_vboxoptions.vboxnet_name, m_vboxoptions.nat_cidr)
+            if not return_nat:
+                LOG.warning('NatNetwork named "%s" exists, but CIDR is different from OAM subnet', m_vboxoptions.vboxnet_name)
+                sys.exit(1)
+        except subprocess.CalledProcessError as exc:
+            # pylint: disable=logging-fstring-interpolation
+            LOG.error(f"Script was interrupted with error: {exc}",)
+            sys.exit(1)
+
 
     LOG.info("#### We will create the following nodes: %s", nodes_list)
     # pylint: disable=too-many-nested-blocks
@@ -2384,6 +2397,7 @@ def load_config():
     try:
         with open(V_BOX_OPTIONS.ansible_controller_config, encoding="utf-8") as stream:
             loaded = ruamel.yaml.safe_load(stream)
+            V_BOX_OPTIONS.nat_cidr = loaded.get('external_oam_subnet')
             if V_BOX_OPTIONS.setup_type != AIO_SX:
                 V_BOX_OPTIONS.controller_floating_ip = loaded.get('external_oam_floating_address')
                 V_BOX_OPTIONS.controller0_ip = loaded.get('external_oam_node_0_address')

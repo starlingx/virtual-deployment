@@ -901,3 +901,96 @@ def vboxmanage_deleteportforward(rule_name, network):
         subprocess.check_output(cmd, stderr=subprocess.STDOUT)
     except subprocess.CalledProcessError:
         LOG.error("Error while trying to delete port-forwarding rule. Continuing installation!")
+
+
+def vboxmanage_createnatnet(network, cidr):
+    """
+    Create new NatNetwork
+
+    Args:
+        network (str): Name of the NAT network.
+        cidr (str): CIDR for the NAT network.
+
+    Returns:
+        True if the command is executed with success.
+        False if the command throws an exception.
+    """
+
+    exists = vboxmanage_natnetexists(network)
+
+    if exists:
+        LOG.info('NatNetwork named "%s" already exists, skipping creation.', network)
+        cidrcheck = vboxmanage_checkcidr(network, cidr)
+        if not cidrcheck:
+            return False
+    else:
+        cmd = [
+            "vboxmanage",
+            "natnetwork",
+            "add",
+            "--netname",
+            network,
+            "--network",
+            cidr,
+            "--dhcp",
+            "off",
+            "--ipv6",
+            "on"]
+
+        try:
+            subprocess.check_output(cmd, stderr=subprocess.STDOUT)
+            LOG.info('NatNetwork named "%s" was sucessfully created.', network)
+        except subprocess.CalledProcessError:
+            LOG.error("Error while trying to create NatNetwork")
+            raise
+
+    return True
+
+
+def vboxmanage_natnetexists(network):
+    """
+    Verify if NatNetwork already exists
+
+    Args:
+        network (str): Name of the NAT network.
+
+    Returns:
+        True if the NetNetwork exists.
+        False if the NatNetwork does not exists.
+    """
+
+    cmd = ["vboxmanage", "list", "natnets", "--long"]
+    result = subprocess.check_output(cmd, stderr=subprocess.STDOUT)
+    natpattern = r"NetworkName:(.*?)IP"
+    natnetworks = re.findall(natpattern,result.decode(),re.DOTALL)
+    for natnetwork in natnetworks:
+        natname = natnetwork.strip().split('\n')
+        if natname[0] == network:
+            return True
+
+    return False
+
+
+def vboxmanage_checkcidr(network, cidr):
+    """
+    Check if the CIDR of a natnetwork corresponds to the OAM network
+
+    Args:
+        network (str): Name of the NAT network.
+        cidr (str): CIDR for the NAT network.
+
+    Returns:
+        True if CIDR is correct for the given NAT network.
+        False if CIDR is different for the given NAT network.
+    """
+
+    cmd = ["vboxmanage", "list", "natnets", "--long"]
+    result = subprocess.check_output(cmd, stderr=subprocess.STDOUT)
+    natpattern = r"Name:(.*?)IPv6 Enabled"
+    natnetworks = re.findall(natpattern,result.decode(),re.DOTALL)
+    for natnetwork in natnetworks:
+        natname = natnetwork.strip().split('\n')
+        if network == natname[0] and cidr in natname[2]:
+            return True
+
+    return False
