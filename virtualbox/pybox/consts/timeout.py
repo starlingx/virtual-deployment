@@ -19,5 +19,5 @@ class HostTimeout:
     HOST_INSTALL = 3600
     LAB_CONFIG = 5400
     INSTALL_PATCHES = 900
-    NORMAL_OP = 90
+    NORMAL_OP = 120
     REATTEMPT_DELAY = [0, 2, 5, 10, 30, 60, 2*60, 3*60, 5*60, 10*60]

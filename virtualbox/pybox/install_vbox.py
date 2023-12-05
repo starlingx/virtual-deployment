@@ -605,7 +605,7 @@ def get_hostnames(ignore=None, personalities=['controller', 'storage', 'worker']
             node_name = V_BOX_OPTIONS.labname + f"-worker-{node_id}"
             if ignore and node_name in ignore:
                 continue
-            hostnames[node_name] = f"worker-{id}"
+            hostnames[node_name] = f"worker-{node_id}"
     if V_BOX_OPTIONS.storages and 'storage' in personalities:
         for node_id in range(0, V_BOX_OPTIONS.storages):
             node_name = V_BOX_OPTIONS.labname + f"-storage-{node_id}"
@@ -1658,11 +1658,38 @@ def stage_setup_workers(ssh_client):
     try:
         workers = list(get_hostnames(personalities=['worker']).values())
 
-        # Add workers setup here
         LOG.info("#### Provision worker nodes")
+        LOG.info("Adding third Ceph monitor to worker-0 node")
+        command = ["system ceph-mon-add worker-0"]
+        run_ssh_cmd_list(ssh_client, command, timeout=HostTimeout.NORMAL_OP)
+
+        node = "worker-0"
+        status = "configured"
+        start_time = time.time()
+
+        while node:
+
+            if (time.time() - start_time) > HostTimeout.NORMAL_OP:
+                LOG.error("Ceph monitor not configured in %s, aborting!", HostTimeout.NORMAL_OP)
+                raise TimeoutError("Error while trying to add third Ceph monitor")
+
+            nodes_statuses, _, _ = run_ssh_cmd(
+                ssh_client, 'source /etc/platform/openrc; system ceph-mon-list',
+                timeout=HostTimeout.NORMAL_OP
+            )
+            nodes_statuses = nodes_statuses[1:-1]
+            for nodes_status in nodes_statuses:
+                if node in nodes_status and status in nodes_status:
+                    node = ""
+
+            if node:
+                LOG.warning("Worker-0 Ceph monitor not yet configured.")
+                LOG.info("Waiting 20 sec before re-checking node status.")
+                time.sleep(20)
+
         for worker in workers:
             commands = [
-                f'echo "TODO {worker}";',
+                f'system interface-network-assign {worker} mgmt0 cluster-host'
             ]
             run_ssh_cmd_list(
                 ssh_client,
@@ -1688,6 +1715,9 @@ def stage_unlock_workers(ssh_client):
     """
 
     workers = list(get_hostnames(personalities=['worker']).values())
+
+    LOG.info("Waiting 120s for services to stabilize.")
+    time.sleep(120)
 
     for worker in workers:
         run_ssh_cmd(
