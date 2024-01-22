@@ -465,8 +465,8 @@ class TestGetHostnames(unittest.TestCase):
         expected = {
             'test-controller-0': 'controller-0',
             'test-controller-1': 'controller-1',
-            'test-worker-0': f'worker-{id}',
-            'test-worker-1': f'worker-{id}',
+            'test-worker-0': f'worker-0',
+            'test-worker-1': f'worker-1',
             'test-storage-0': 'storage-0',
             'test-storage-1': 'storage-1',
         }
@@ -492,7 +492,7 @@ class TestGetHostnames(unittest.TestCase):
         ignore = ['test-controller-0', 'test-worker-1']
         expected = {
             'test-controller-1': 'controller-1',
-            'test-worker-0': f'worker-{id}',
+            'test-worker-0': f'worker-0',
             'test-storage-0': 'storage-0',
             'test-storage-1': 'storage-1',
         }
@@ -519,8 +519,8 @@ class TestGetHostnames(unittest.TestCase):
         expected = {
             'test-controller-0': 'controller-0',
             'test-controller-1': 'controller-1',
-            'test-worker-0': f'worker-{id}',
-            'test-worker-1': f'worker-{id}',
+            'test-worker-0': f'worker-0',
+            'test-worker-1': f'worker-1',
         }
 
         # Run
