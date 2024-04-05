@@ -148,7 +148,7 @@ will be configured and used.
 
 5. (Optional) Get the latest stx-openstack application package if you want to install it:
     ```shell
-    wget https://mirror.starlingx.cengn.ca/mirror/starlingx/release/latest_release/debian/monolithic/outputs/helm-charts/stx-openstack-1.0-1.stx.6-debian-stable-latest.tgz\
+    wget https://mirror.starlingx.windriver.com/mirror/starlingx/release/latest_release/debian/monolithic/outputs/helm-charts/stx-openstack-1.0-1.stx.6-debian-stable-latest.tgz\
       -O $HOME/Downloads/stx-openstack-pkg.tgz
     ```
 
