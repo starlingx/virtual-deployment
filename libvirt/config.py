@@ -105,7 +105,7 @@ def item_from_list(data, fields, num):
     except TypeError as e:
         print('Sanity: incorrect key type for list or dictionary read:'
               ' % s ' % e, file=sys.stderr)
-    return(item)
+    return item
 
 
 # Checks if the input is valid path
