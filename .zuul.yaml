@@ -4,16 +4,31 @@
       - noop-jobs
     check:
       jobs:
-        - openstack-tox-linters
-        - openstack-tox-pylint
+        - stx-virtual-deployment-tox-linters
+        - stx-virtual-deployment-tox-pylint
         - tox-unittests
         - tox-flake8
     gate:
       jobs:
-        - openstack-tox-linters
-        - openstack-tox-pylint
+        - stx-virtual-deployment-tox-linters
+        - stx-virtual-deployment-tox-pylint
         - tox-unittests
         - tox-flake8
+
+- job:
+    name: stx-virtual-deployment-tox-linters
+    parent: openstack-tox-linters
+    nodeset: debian-bullseye
+
+- job:
+    name: stx-virtual-deployment-tox-pylint
+    parent: tox
+    nodeset: debian-bullseye
+    description: |
+      Run pylint tests
+    vars:
+      bindep_profile: pylint
+      tox_envlist: pylint
 
 - job:
     name: tox-unittests
