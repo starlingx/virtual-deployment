@@ -4,26 +4,26 @@
       - noop-jobs
     check:
       jobs:
-        - openstack-tox-linters
-        - openstack-tox-pylint
-        - tox-unittests
-        - tox-flake8
+        - starlingx-common-tox-linters
+        - starlingx-common-tox-pylint
+        - stx-virtual-deployment-tox-unittests
+        - stx-virtual-deployment-tox-flake8
     gate:
       jobs:
-        - openstack-tox-linters
-        - openstack-tox-pylint
-        - tox-unittests
-        - tox-flake8
+        - starlingx-common-tox-linters
+        - starlingx-common-tox-pylint
+        - stx-virtual-deployment-tox-unittests
+        - stx-virtual-deployment-tox-flake8
 
 - job:
-    name: tox-unittests
+    name: stx-virtual-deployment-tox-unittests
     parent: tox
     description: Run unit tests
     vars:
       tox_envlist: unittests
 
 - job:
-    name: tox-flake8
+    name: stx-virtual-deployment-tox-flake8
     parent: tox
     description: Run pep8/flake8
     vars:
